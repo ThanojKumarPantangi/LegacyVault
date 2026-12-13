@@ -12,7 +12,6 @@ const RoleRoute = ({ allowedRole }) => {
   if (user.role !== allowedRole) {
     // Redirect unauthorized roles back to their respective landing dashboards
     if (user.role === "ADMIN") return <Navigate to="/admin/dashboard" replace />;
-    if (user.role === "NOMINEE") return <Navigate to="/nominee/dashboard" replace />;
     return <Navigate to="/user/dashboard" replace />;
   }
 
