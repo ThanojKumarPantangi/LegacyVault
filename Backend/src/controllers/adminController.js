@@ -7,6 +7,11 @@ import { AccessRequest } from "../models/AccessRequest.js";
 import { VerificationCase } from "../models/VerificationCase.js";
 import { AuditLog } from "../models/AuditLog.js";
 import * as verificationService from "../services/verificationService.js";
+import {
+  serializeUser,
+  serializeAdminAccessRequest,
+  serializeAuditLog,
+} from "../utils/serializers.js";
 
 export const getDashboardStats = asyncHandler(async (req, res) => {
   const usersCount = await User.countDocuments();
@@ -32,10 +37,12 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
 });
 
 export const getUsers = asyncHandler(async (req, res) => {
-  const users = await User.find().select("-password").sort({ createdAt: -1 });
+  const users = await User.find()
+    .select("name email role lastActiveAt createdAt")
+    .sort({ createdAt: -1 });
   res.status(200).json({
     success: true,
-    data: users,
+    data: users.map(serializeUser),
   });
 });
 
@@ -43,11 +50,9 @@ export const getAccessRequests = asyncHandler(async (req, res) => {
   const requests = await verificationService.getAccessRequestsForAdmin();
   res.status(200).json({
     success: true,
-    data: requests,
+    data: requests.map(serializeAdminAccessRequest),
   });
 });
-
-// Legacy approve/reject request controllers have been removed as manual verification cases are automated.
 
 export const getAuditLogs = asyncHandler(async (req, res) => {
   const logs = await AuditLog.find()
@@ -57,7 +62,7 @@ export const getAuditLogs = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    data: logs,
+    data: logs.map(serializeAuditLog),
   });
 });
 
