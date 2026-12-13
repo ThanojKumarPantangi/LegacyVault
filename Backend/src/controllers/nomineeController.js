@@ -1,6 +1,7 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import * as nomineeService from "../services/nomineeService.js";
 import { logAuditEvent } from "../services/auditService.js";
+import { serializeNominee } from "../utils/serializers.js";
 
 export const addNominee = asyncHandler(async (req, res) => {
   const { name, email, relationship } = req.body;
@@ -20,7 +21,7 @@ export const addNominee = asyncHandler(async (req, res) => {
   res.status(201).json({
     success: true,
     message: "Nominee added successfully and verification email sent.",
-    data: nominee,
+    data: serializeNominee(nominee),
   });
 });
 
@@ -45,7 +46,7 @@ export const getNominees = asyncHandler(async (req, res) => {
   const nominees = await nomineeService.getNominees(req.user._id);
   res.status(200).json({
     success: true,
-    data: nominees,
+    data: nominees.map(serializeNominee),
   });
 });
 
@@ -69,7 +70,7 @@ export const updateNominee = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: "Nominee updated successfully",
-    data: nominee,
+    data: serializeNominee(nominee),
   });
 });
 
@@ -88,5 +89,14 @@ export const deleteNominee = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: "Nominee removed successfully",
+  });
+});
+
+export const resendNomineeVerificationController = asyncHandler(async (req, res) => {
+  const result = await nomineeService.resendNomineeVerification(req.user._id, req.params.id);
+  res.status(200).json({
+    success: true,
+    message: result.message,
+    data: serializeNominee(result.nominee),
   });
 });

@@ -5,6 +5,7 @@ import {
   updateNominee,
   deleteNominee,
   verifyNomineeEmailController,
+  resendNomineeVerificationController,
 } from "../controllers/nomineeController.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
@@ -22,5 +23,6 @@ router.post("/", addNominee);
 router.get("/", getNominees);
 router.put("/:id", updateNominee);
 router.delete("/:id", deleteNominee);
+router.post("/:id/resend-verification", resendNomineeVerificationController);
 
 export default router;

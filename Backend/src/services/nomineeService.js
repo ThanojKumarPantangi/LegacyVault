@@ -5,10 +5,25 @@ import { sendNomineeVerificationEmail } from "./notificationService.js";
 import { logAuditEvent } from "./auditService.js";
 
 /**
+ * Ensures the owner is not nominating their own email address.
+ */
+const ensureNotOwnerEmail = async (ownerId, normalizedEmail) => {
+  const owner = await User.findById(ownerId).select("email");
+  if (owner && owner.email === normalizedEmail) {
+    const err = new Error("You cannot add your own email address as a nominee");
+    err.statusCode = 400;
+    err.errorCode = "SELF_NOMINATION_NOT_ALLOWED";
+    throw err;
+  }
+};
+
+/**
  * Adds a new nominee for a user (starts as PENDING).
  */
 export const addNominee = async (ownerId, { name, email, relationship }) => {
   const normalizedEmail = email.toLowerCase().trim();
+
+  await ensureNotOwnerEmail(ownerId, normalizedEmail);
 
   // Check if already nominated by this user
   const existingNominee = await Nominee.findOne({ ownerId, email: normalizedEmail });
@@ -143,6 +158,8 @@ export const updateNominee = async (ownerId, nomineeId, { name, email, relations
   if (email) {
     const normalizedEmail = email.toLowerCase().trim();
     if (normalizedEmail !== nominee.email) {
+      await ensureNotOwnerEmail(ownerId, normalizedEmail);
+
       // Check duplicate nomination
       const duplicate = await Nominee.findOne({ ownerId, email: normalizedEmail });
       if (duplicate) {
@@ -183,6 +200,55 @@ export const updateNominee = async (ownerId, nomineeId, { name, email, relations
 
   await nominee.save();
   return nominee;
+};
+
+/**
+ * Resends verification email for a pending nominee.
+ */
+export const resendNomineeVerification = async (ownerId, nomineeId) => {
+  const nominee = await Nominee.findOne({ _id: nomineeId, ownerId });
+  if (!nominee) {
+    const err = new Error("Nominee not found");
+    err.statusCode = 404;
+    err.errorCode = "NOMINEE_NOT_FOUND";
+    throw err;
+  }
+
+  if (nominee.status !== "PENDING" || nominee.emailVerified) {
+    const err = new Error("This nominee is already verified.");
+    err.statusCode = 400;
+    err.errorCode = "ALREADY_VERIFIED";
+    throw err;
+  }
+
+  const COOLDOWN_MS = 60 * 1000;
+  if (nominee.updatedAt && Date.now() - new Date(nominee.updatedAt).getTime() < COOLDOWN_MS) {
+    const err = new Error("Please wait a minute before resending the verification email.");
+    err.statusCode = 429;
+    err.errorCode = "RESEND_COOLDOWN";
+    throw err;
+  }
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  nominee.verificationTokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+  nominee.verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  await nominee.save();
+
+  await logAuditEvent({
+    actorId: ownerId,
+    action: "NOMINEE_VERIFICATION_SENT",
+    resourceType: "Nominee",
+    resourceId: nominee._id,
+    metadata: { nomineeEmail: nominee.email, resend: true },
+  });
+
+  const verifyUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/verify-nominee-email?token=${rawToken}`;
+  await sendNomineeVerificationEmail(nominee.email, nominee.name, verifyUrl);
+
+  return {
+    message: "Verification email resent successfully.",
+    nominee,
+  };
 };
 
 /**
