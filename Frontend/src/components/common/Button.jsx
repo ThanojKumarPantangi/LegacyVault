@@ -14,27 +14,27 @@ const Button = ({
   ...props
 }) => {
   const baseStyles =
-    "inline-flex items-center justify-center font-medium rounded-lg transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none cursor-pointer select-none active:scale-[0.99]";
+    "inline-flex items-center justify-center font-medium rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)] disabled:opacity-50 disabled:pointer-events-none cursor-pointer select-none";
 
   const variants = {
     primary:
-      "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs border border-blue-500/30 dark:border-blue-400/20 focus-visible:ring-blue-500 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
+      "bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] active:bg-[var(--accent-primary-active)] text-white border border-transparent",
     secondary:
-      "bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 shadow-xs focus-visible:ring-slate-400 dark:focus-visible:ring-slate-600 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
+      "bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)]",
     outline:
-      "bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 focus-visible:ring-slate-400 dark:focus-visible:ring-slate-600 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
+      "bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]",
     danger:
-      "bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white shadow-xs border border-rose-500/30 focus-visible:ring-rose-500 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
+      "bg-[var(--status-danger)] hover:bg-[var(--status-danger-hover)] text-white border border-transparent",
     success:
-      "bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-xs border border-emerald-500/30 focus-visible:ring-emerald-500 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
+      "bg-[var(--status-success)] hover:opacity-90 text-white border border-transparent",
     ghost:
-      "bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 focus-visible:ring-slate-400 dark:focus-visible:ring-slate-600 border border-transparent",
+      "bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent",
   };
 
   const sizes = {
-    sm: "px-2.5 py-1.5 text-xs gap-1.5",
-    md: "px-4 py-2 text-sm gap-2",
-    lg: "px-5 py-2.5 text-base gap-2.5",
+    sm: "h-8 px-3 text-xs gap-1.5",
+    md: "h-9.5 px-4 text-sm gap-2",
+    lg: "h-11 px-5 text-sm font-semibold gap-2",
   };
 
   return (
@@ -45,7 +45,7 @@ const Button = ({
       disabled={disabled || loading}
       {...props}
     >
-      {loading && <Spinner size="sm" className="shrink-0 text-current opacity-80" />}
+      {loading && <Spinner size="sm" className="shrink-0 text-current opacity-85" />}
       {!loading && Icon && <Icon className="w-4 h-4 shrink-0" />}
       <span>{children}</span>
     </button>
@@ -53,4 +53,3 @@ const Button = ({
 };
 
 export default Button;
-
