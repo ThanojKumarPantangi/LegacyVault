@@ -22,17 +22,17 @@ const Input = React.forwardRef(
         {label && (
           <label
             htmlFor={id}
-            className="text-xs font-medium text-slate-700 dark:text-slate-300 select-none flex items-center justify-between"
+            className="text-xs font-medium text-[var(--text-secondary)] select-none flex items-center justify-between"
           >
             <span>
               {label}
-              {required && <span className="text-rose-500 ml-1 font-semibold">*</span>}
+              {required && <span className="text-[var(--status-danger)] ml-1">*</span>}
             </span>
           </label>
         )}
         <div className="relative flex items-center">
           {Icon && (
-            <div className="absolute left-3 text-slate-400 pointer-events-none">
+            <div className="absolute left-3 text-[var(--text-muted)] pointer-events-none">
               <Icon className="w-4 h-4" />
             </div>
           )}
@@ -42,21 +42,22 @@ const Input = React.forwardRef(
             id={id}
             disabled={disabled}
             placeholder={placeholder}
-            className={`w-full ${Icon ? "pl-9" : "px-3.5"} py-2 text-sm bg-white dark:bg-slate-900 border ${
+            aria-invalid={error ? "true" : undefined}
+            className={`w-full h-10 ${Icon ? "pl-9.5 pr-3.5" : "px-3.5"} text-sm bg-[var(--bg-surface)] border ${
               error
-                ? "border-rose-400 dark:border-rose-500/80 focus:ring-rose-500/20 focus:border-rose-500"
-                : "border-slate-300 dark:border-slate-750 focus:ring-blue-500/20 focus:border-blue-600 dark:focus:border-blue-500"
-            } rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 shadow-2xs focus:outline-none focus:ring-3 transition-all duration-150 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-slate-950 disabled:cursor-not-allowed`}
+                ? "border-[var(--status-danger)] focus:ring-2 focus:ring-[var(--status-danger-tint)]"
+                : "border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--focus-ring)]"
+            } rounded-lg text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors duration-150 disabled:opacity-55 disabled:bg-[var(--bg-subtle)] disabled:cursor-not-allowed`}
             {...props}
           />
         </div>
         {error && (
-          <span className="text-xs font-medium text-rose-600 dark:text-rose-400 mt-0.5 flex items-center gap-1">
+          <span className="text-xs font-medium text-[var(--status-danger)]">
             {error}
           </span>
         )}
         {!error && helperText && (
-          <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <span className="text-xs text-[var(--text-muted)] leading-relaxed">
             {helperText}
           </span>
         )}
@@ -68,4 +69,3 @@ const Input = React.forwardRef(
 Input.displayName = "Input";
 
 export default Input;
-
