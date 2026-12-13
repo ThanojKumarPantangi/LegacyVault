@@ -1,41 +1,6 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import * as verificationService from "../services/verificationService.js";
 
-export const getAvailableInheritances = asyncHandler(async (req, res) => {
-  const data = await verificationService.getAvailableInheritancesForNominee(
-    req.user._id
-  );
-  res.status(200).json({
-    success: true,
-    data,
-  });
-});
-
-// submitAccessRequest is deprecated under the new automated release system.
-
-export const getReleasedAsset = asyncHandler(async (req, res) => {
-  const asset = await verificationService.releaseAssetToNominee(
-    req.user._id,
-    req.params.assetId
-  );
-
-  res.status(200).json({
-    success: true,
-    data: asset,
-  });
-});
-
-export const downloadReleasedFile = asyncHandler(async (req, res) => {
-  const fileData = await verificationService.releaseAssetFileToNominee(
-    req.user._id,
-    req.params.assetId
-  );
-
-  res.setHeader("Content-Disposition", `attachment; filename="${fileData.originalName}"`);
-  res.setHeader("Content-Type", fileData.mimeType);
-  res.send(fileData.buffer);
-});
-
 export const handleOwnerResponse = asyncHandler(async (req, res) => {
   const { token } = req.body;
   if (!token) {

@@ -5,7 +5,7 @@ import { Nominee } from "../models/Nominee.js";
 import { Asset } from "../models/Asset.js";
 import { VerificationCase } from "../models/VerificationCase.js";
 import { AccessRequest } from "../models/AccessRequest.js";
-import { decrypt, decryptBuffer } from "./encryptionService.js";
+import { decryptBuffer } from "./encryptionService.js";
 import { getFile } from "./storageService.js";
 import {
   sendOwnerAvailabilityCheck,
@@ -358,81 +358,6 @@ export const processInactiveUsers = async (ownerId = null) => {
 };
 
 /**
- * Nominee: Discover inheritances triggered by owner inactivity.
- */
-export const getAvailableInheritancesForNominee = async (nomineeUserId) => {
-  const nominees = await Nominee.find({ nomineeUserId, status: "ACTIVE", emailVerified: true });
-  const inheritances = [];
-
-  for (const nominee of nominees) {
-    // Find active verification case linked to the policies of this nominee
-    const policies = await Policy.find({
-      ownerId: nominee.ownerId,
-      nomineeId: nominee._id,
-    });
-
-    for (const policy of policies) {
-      const vCase = await VerificationCase.findOne({
-        policyId: policy._id,
-        status: { $in: [
-          "OWNER_CONFIRMATION_PENDING",
-          "NOMINEE_CONFIRMATION_PENDING",
-          "ASSET_RELEASE_AUTHORIZED",
-          "RELEASED",
-          "OWNER_AVAILABLE",
-          "NOMINEE_OWNER_AVAILABLE",
-          // Keep old statuses for legacy data compatibility:
-          "VERIFICATION_REQUIRED",
-          "NOMINEE_REQUESTED",
-          "ADMIN_REVIEW",
-          "APPROVED"
-        ]}
-      });
-
-      if (vCase) {
-        // Fetch existing access requests
-        const requests = await AccessRequest.find({
-          verificationCaseId: vCase._id,
-          nomineeId: nominee._id,
-        });
-
-        // Map assets with basic metadata and access request status
-        await policy.populate("assets");
-        const assets = policy.assets.map((asset) => {
-          const reqForAsset = requests.find((r) => r.assetId.toString() === asset._id.toString());
-          return {
-            _id: asset._id,
-            title: asset.title,
-            category: asset.category,
-            description: asset.description,
-            hasFile: !!asset.fileMetadata?.filename,
-            requestStatus: reqForAsset ? reqForAsset.status : "NONE",
-            requestId: reqForAsset ? reqForAsset._id : null,
-          };
-        });
-
-        const owner = await User.findById(nominee.ownerId).select("name email");
-
-        inheritances.push({
-          verificationCaseId: vCase._id,
-          verificationStatus: vCase.status,
-          owner: {
-            id: owner._id,
-            name: owner.name,
-            email: owner.email,
-          },
-          relationship: nominee.relationship,
-          nomineeId: nominee._id,
-          assets,
-        });
-      }
-    }
-  }
-
-  return inheritances;
-};
-
-/**
  * Handle Owner Availability Check response (Link callback)
  */
 export const respondOwnerAvailability = async (token) => {
@@ -638,176 +563,6 @@ export const respondNomineeAvailability = async (token, choice) => {
 };
 
 /**
- * Nominee: Retrieve decrypted asset contents. Enforces strict runtime authorization.
- */
-export const releaseAssetToNominee = async (nomineeUserId, assetId) => {
-  // Confirm approved or already-released AccessRequest exists
-  const request = await AccessRequest.findOne({
-    assetId,
-    status: { $in: ["APPROVED", "RELEASED"] },
-  });
-
-  if (!request) {
-    const err = new Error("Access denied. No approved request found for this asset.");
-    err.statusCode = 403;
-    err.errorCode = "ACCESS_DENIED";
-    throw err;
-  }
-
-  // Strict backend security checks
-  const nominee = await Nominee.findOne({ _id: request.nomineeId, nomineeUserId });
-  if (
-    !nominee ||
-    nominee.status !== "ACTIVE" ||
-    nominee.emailVerified !== true ||
-    nominee.ownerId.toString() !== request.ownerId.toString()
-  ) {
-    const err = new Error("Access denied. Nominee profile mismatched, inactive, or unauthorized.");
-    err.statusCode = 403;
-    err.errorCode = "ACCESS_DENIED";
-    throw err;
-  }
-
-  const asset = await Asset.findById(assetId);
-  if (!asset || asset.ownerId.toString() !== request.ownerId.toString()) {
-    const err = new Error("Asset mismatch or corrupted policy");
-    err.statusCode = 400;
-    err.errorCode = "ASSET_CORRUPTED";
-    throw err;
-  }
-
-  const policy = await Policy.findOne({
-    ownerId: request.ownerId,
-    nomineeId: request.nomineeId,
-    assets: assetId,
-    status: { $in: ["ACTIVE", "COMPLETED"] }
-  });
-
-  if (!policy) {
-    const err = new Error("Access denied. Asset is not assigned to this nominee in the policy.");
-    err.statusCode = 403;
-    err.errorCode = "ACCESS_DENIED";
-    throw err;
-  }
-
-  const vCase = await VerificationCase.findById(request.verificationCaseId);
-  if (!vCase || !["ASSET_RELEASE_AUTHORIZED", "RELEASED"].includes(vCase.status)) {
-    const err = new Error("Access denied. Workflow is not in authorized release state.");
-    err.statusCode = 403;
-    err.errorCode = "ACCESS_DENIED";
-    throw err;
-  }
-
-  const assetObj = asset.toObject();
-
-  // Decrypt the text content
-  if (assetObj.encryptedData && assetObj.encryptedData.ciphertext) {
-    assetObj.sensitiveData = decrypt(
-      assetObj.encryptedData.ciphertext,
-      assetObj.encryptedData.iv,
-      assetObj.encryptedData.tag
-    );
-  }
-
-  // Mark as RELEASED only on the first successful release
-  if (request.status === "APPROVED") {
-    request.status = "RELEASED";
-    request.releasedAt = new Date();
-    await request.save();
-
-    await logAuditEvent({
-      actorId: nomineeUserId,
-      action: "ASSET_RELEASED",
-      resourceType: "Asset",
-      resourceId: asset._id,
-      metadata: {
-        nomineeId: request.nomineeId,
-        accessRequestId: request._id,
-      },
-    });
-  }
-
-  return assetObj;
-};
-
-/**
- * Nominee: Download decrypted file. Enforces strict runtime authorization.
- */
-export const releaseAssetFileToNominee = async (nomineeUserId, assetId) => {
-  // Access check
-  const request = await AccessRequest.findOne({
-    assetId,
-    status: { $in: ["APPROVED", "RELEASED"] },
-  });
-
-  if (!request) {
-    const err = new Error("Access denied. No approved request found for this file.");
-    err.statusCode = 403;
-    err.errorCode = "ACCESS_DENIED";
-    throw err;
-  }
-
-  // Strict backend security checks
-  const nominee = await Nominee.findOne({ _id: request.nomineeId, nomineeUserId });
-  if (
-    !nominee ||
-    nominee.status !== "ACTIVE" ||
-    nominee.emailVerified !== true ||
-    nominee.ownerId.toString() !== request.ownerId.toString()
-  ) {
-    const err = new Error("Access denied. Nominee profile mismatched, inactive, or unauthorized.");
-    err.statusCode = 403;
-    err.errorCode = "ACCESS_DENIED";
-    throw err;
-  }
-
-  const asset = await Asset.findById(assetId);
-  if (!asset || asset.ownerId.toString() !== request.ownerId.toString()) {
-    const err = new Error("Asset mismatch or corrupted policy");
-    err.statusCode = 400;
-    err.errorCode = "ASSET_CORRUPTED";
-    throw err;
-  }
-
-  const policy = await Policy.findOne({
-    ownerId: request.ownerId,
-    nomineeId: request.nomineeId,
-    assets: assetId,
-    status: { $in: ["ACTIVE", "COMPLETED"] }
-  });
-
-  if (!policy) {
-    const err = new Error("Access denied. Asset is not assigned to this nominee in the policy.");
-    err.statusCode = 403;
-    err.errorCode = "ACCESS_DENIED";
-    throw err;
-  }
-
-  const vCase = await VerificationCase.findById(request.verificationCaseId);
-  if (!vCase || !["ASSET_RELEASE_AUTHORIZED", "RELEASED"].includes(vCase.status)) {
-    const err = new Error("Access denied. Workflow is not in authorized release state.");
-    err.statusCode = 403;
-    err.errorCode = "ACCESS_DENIED";
-    throw err;
-  }
-
-  const fileData = await getDecryptedAssetFile(asset);
-
-  await logAuditEvent({
-    actorId: nomineeUserId,
-    action: "ASSET_DOWNLOADED",
-    resourceType: "Asset",
-    resourceId: asset._id,
-    metadata: {
-      nomineeId: request.nomineeId,
-      accessRequestId: request._id,
-    },
-  });
-
-  return fileData;
-};
-
-/**
  * Reusable logic to get and decrypt an asset's file.
  */
 export const getDecryptedAssetFile = async (asset) => {
@@ -836,7 +591,7 @@ export const getDecryptedAssetFile = async (asset) => {
 };
 
 /**
- * Admin: Retrieve all nominee access requests.
+ * Admin: Retrieve all automated inheritance access claims across the platform.
  */
 export const getAccessRequestsForAdmin = async () => {
   return await AccessRequest.find()
