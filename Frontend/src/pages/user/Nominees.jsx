@@ -5,6 +5,7 @@ import {
   addNominee,
   updateNominee,
   deleteNominee,
+  resendNomineeVerification,
 } from "../../features/nominees/nomineeSlice.js";
 import PageHeader from "../../components/common/PageHeader.jsx";
 import Button from "../../components/common/Button.jsx";
@@ -12,17 +13,17 @@ import Modal from "../../components/common/Modal.jsx";
 import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
 import Input from "../../components/common/Input.jsx";
 import EmptyState from "../../components/common/EmptyState.jsx";
-import Spinner from "../../components/common/Spinner.jsx";
+import ErrorState from "../../components/common/ErrorState.jsx";
+import AlertBanner from "../../components/common/AlertBanner.jsx";
 import Badge from "../../components/common/Badge.jsx";
+import { CardGridSkeleton } from "../../components/common/Skeleton.jsx";
 import {
   Users,
   Plus,
   Edit3,
   Trash2,
   Mail,
-  Heart,
-  AlertCircle,
-  ShieldCheck,
+  Send,
   Clock,
   UserCheck,
 } from "lucide-react";
@@ -31,12 +32,15 @@ const Nominees = () => {
   const dispatch = useDispatch();
   const { items = [], loading, error } = useSelector((state) => state.nominees);
 
-  // Modal states
   const [isOpen, setIsOpen] = useState(false);
   const [deleteNomineeId, setDeleteNomineeId] = useState(null);
   const [editingNominee, setEditingNominee] = useState(null);
+  const [modalError, setModalError] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
+  const [resendNominee, setResendNominee] = useState(null);
+  const [resendError, setResendError] = useState(null);
+  const [successMessage, setSuccessMessage] = useState(null);
 
-  // Form states
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [relationship, setRelationship] = useState("");
@@ -52,6 +56,7 @@ const Nominees = () => {
     setEmail("");
     setRelationship("");
     setFormErrors({});
+    setModalError(null);
     setIsOpen(true);
   };
 
@@ -61,14 +66,20 @@ const Nominees = () => {
     setEmail(nominee.email);
     setRelationship(nominee.relationship);
     setFormErrors({});
+    setModalError(null);
     setIsOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsOpen(false);
+    setModalError(null);
   };
 
   const validate = () => {
     const errors = {};
     if (!name.trim()) errors.name = "Full name is required";
     if (!email.trim()) errors.email = "Email address is required";
-    else if (!/\S+@\S+\.\S+/.test(email)) errors.email = "Invalid email format";
+    else if (!/\S+@\S+\.\S+/.test(email)) errors.email = "Enter a valid email address";
     if (!relationship.trim()) errors.relationship = "Relationship is required";
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -77,6 +88,7 @@ const Nominees = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
+    setModalError(null);
 
     if (editingNominee) {
       const result = await dispatch(
@@ -86,55 +98,77 @@ const Nominees = () => {
         })
       );
       if (updateNominee.fulfilled.match(result)) {
-        setIsOpen(false);
+        handleCloseModal();
+      } else {
+        setModalError(result.payload || "Failed to update nominee.");
       }
     } else {
       const result = await dispatch(addNominee({ name, email, relationship }));
       if (addNominee.fulfilled.match(result)) {
-        setIsOpen(false);
+        handleCloseModal();
+      } else {
+        setModalError(result.payload || "Failed to add nominee.");
       }
     }
   };
 
   const handleDeleteConfirm = async () => {
     if (deleteNomineeId) {
+      setDeleteError(null);
       const result = await dispatch(deleteNominee(deleteNomineeId));
       if (deleteNominee.fulfilled.match(result)) {
         setDeleteNomineeId(null);
+      } else {
+        setDeleteError(result.payload || "Failed to revoke nominee.");
       }
     }
   };
 
+  const handleResendConfirm = async () => {
+    if (!resendNominee) return;
+    setResendError(null);
+    setSuccessMessage(null);
+    const result = await dispatch(resendNomineeVerification(resendNominee._id));
+    if (resendNomineeVerification.fulfilled.match(result)) {
+      setSuccessMessage(`Verification email resent to ${resendNominee.email}.`);
+      setResendNominee(null);
+    } else {
+      setResendError(result.payload || "Failed to resend verification email.");
+    }
+  };
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
-        title="Trusted Nominees"
-        subtitle="Manage designated succession recipients who can inherit assets following inactivity verification."
+        title="Trusted nominees"
+        subtitle="Manage designated recipients eligible to inherit assigned assets after inactivity verification."
         action={
           <Button onClick={handleOpenAdd} icon={Plus} size="md">
-            Appoint Nominee
+            Appoint nominee
           </Button>
         }
       />
 
-      {error && (
-        <div className="p-3.5 mb-6 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs rounded-xl flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-          <span>{error}</span>
-        </div>
+      {error && items.length > 0 && !isOpen && !deleteNomineeId && !resendNominee && (
+        <AlertBanner tone="error">{error}</AlertBanner>
       )}
 
+      {successMessage && <AlertBanner tone="success">{successMessage}</AlertBanner>}
+
       {loading && items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 gap-3">
-          <Spinner size="lg" className="text-blue-600 dark:text-blue-400" />
-          <span className="text-xs text-slate-500">Loading appointed nominees...</span>
-        </div>
+        <CardGridSkeleton count={3} />
+      ) : error && items.length === 0 ? (
+        <ErrorState
+          title="Unable to load nominees"
+          message={error}
+          onRetry={() => dispatch(fetchNominees())}
+        />
       ) : items.length === 0 ? (
         <EmptyState
-          title="No Nominees Appointed"
-          description="Designate trusted family members, legal counsel, or executors. Appointees can be assigned confidential assets via inheritance policies."
+          title="No nominees appointed"
+          description="Designate trusted family members, legal counsel, or executors. Appointees can be linked to confidential assets via inheritance policies."
           icon={Users}
-          actionText="Appoint First Nominee"
+          actionText="Appoint first nominee"
           onAction={handleOpenAdd}
         />
       ) : (
@@ -142,77 +176,95 @@ const Nominees = () => {
           {items.map((nominee) => {
             const isActive = nominee.status === "ACTIVE";
             return (
-              <div
+              <article
                 key={nominee._id}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm transition-all duration-150 flex flex-col justify-between"
+                className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] rounded-xl p-5 transition-colors duration-150 flex flex-col justify-between"
+                style={{ boxShadow: "var(--shadow-card)" }}
               >
                 <div>
-                  <div className="flex items-center justify-between mb-3.5">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-900/50 px-2.5 py-1 rounded-md">
-                      <Heart className="w-3.5 h-3.5 fill-current opacity-80" />
-                      <span>{nominee.relationship}</span>
-                    </span>
-                    <div className="flex items-center gap-1">
+                  <div className="flex items-center justify-between gap-2 mb-3.5">
+                    <Badge status="seal">{nominee.relationship}</Badge>
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(nominee)}
-                        className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
-                        title="Edit Details"
+                        aria-label={`Edit details for ${nominee.name}`}
+                        title="Edit nominee"
+                        className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDeleteNomineeId(nominee._id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md transition-colors cursor-pointer"
-                        title="Revoke Appointment"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteNomineeId(nominee._id);
+                        }}
+                        aria-label={`Revoke appointment for ${nominee.name}`}
+                        title="Revoke appointment"
+                        className="p-1.5 text-[var(--text-muted)] hover:text-[var(--status-danger)] hover:bg-[var(--status-danger-tint)] rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
 
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)] truncate">
                     {nominee.name}
                   </h3>
 
-                  <div className="mt-3 space-y-1.5">
-                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 truncate">
-                      <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{nominee.email}</span>
-                    </div>
+                  <div className="mt-2 flex items-center gap-2 text-xs text-[var(--text-secondary)] truncate">
+                    <Mail className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                    <span className="truncate">{nominee.email}</span>
                   </div>
                 </div>
 
-                <div className="border-t border-slate-100 dark:border-slate-800/80 mt-5 pt-3.5 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <div className="border-t border-[var(--border-subtle)] mt-5 pt-3.5 flex items-center justify-between gap-2">
+                  <span className="text-xs text-[var(--text-secondary)] inline-flex items-center gap-1.5">
                     {isActive ? (
-                      <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <UserCheck className="w-3.5 h-3.5 text-[var(--status-success)] shrink-0" />
                     ) : (
-                      <Clock className="w-3.5 h-3.5 text-amber-500" />
+                      <Clock className="w-3.5 h-3.5 text-[var(--status-warning)] shrink-0" />
                     )}
-                    <span>{isActive ? "Verified Account" : "Pending Sign-Up"}</span>
+                    <span>{isActive ? "Verified" : "Pending verification"}</span>
                   </span>
-                  <Badge status={isActive ? "active" : "pending"} dot>
-                    {nominee.status}
-                  </Badge>
+
+                  <div className="flex items-center gap-2">
+                    {!isActive && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResendError(null);
+                          setResendNominee(nominee);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline cursor-pointer"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>Resend</span>
+                      </button>
+                    )}
+                    <Badge status={isActive ? "active" : "pending"} dot>
+                      {nominee.status}
+                    </Badge>
+                  </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* Add / Edit Nominee Modal */}
+      {/* Add / Edit Modal */}
       <Modal
         isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        title={editingNominee ? "Modify Nominee Details" : "Appoint Trusted Nominee"}
+        onClose={handleCloseModal}
+        title={editingNominee ? "Modify nominee details" : "Appoint trusted nominee"}
         size="md"
+        error={modalError}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Nominee Full Name"
+            label="Nominee full name"
             id="name"
             placeholder="e.g. Sarah Jenkins"
             value={name}
@@ -222,7 +274,7 @@ const Nominees = () => {
           />
 
           <Input
-            label="Email Address"
+            label="Email address"
             id="email"
             type="email"
             placeholder="sarah@example.com"
@@ -232,16 +284,16 @@ const Nominees = () => {
             helperText={
               editingNominee
                 ? "Email cannot be altered once appointed to protect identity integrity."
-                : "Must match the email address the nominee uses to register."
+                : "Must match the email address the nominee uses to verify or register."
             }
             required
             disabled={!!editingNominee}
           />
 
           <Input
-            label="Relationship / Role"
+            label="Relationship or role"
             id="relationship"
-            placeholder="e.g. Spouse, Eldest Daughter, Estate Attorney"
+            placeholder="e.g. Spouse, Executor, Estate Attorney"
             value={relationship}
             onChange={(e) => setRelationship(e.target.value)}
             error={formErrors.relationship}
@@ -249,17 +301,17 @@ const Nominees = () => {
           />
 
           {!editingNominee && (
-            <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800/80 rounded-lg text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              If the nominee already holds a registered LegacyVault account with this email, their status will automatically transition to <strong>ACTIVE</strong> upon verification.
+            <div className="p-3.5 bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg text-xs text-[var(--text-secondary)] leading-relaxed">
+              If this nominee already holds a registered LegacyVault account with this email, their status transitions to <strong className="text-[var(--text-primary)]">ACTIVE</strong> upon verification.
             </div>
           )}
 
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
-            <Button variant="secondary" onClick={() => setIsOpen(false)}>
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[var(--border-subtle)]">
+            <Button variant="secondary" onClick={handleCloseModal}>
               Cancel
             </Button>
             <Button type="submit" loading={loading}>
-              {editingNominee ? "Update Nominee" : "Appoint Nominee"}
+              {editingNominee ? "Update nominee" : "Appoint nominee"}
             </Button>
           </div>
         </form>
@@ -268,16 +320,35 @@ const Nominees = () => {
       {/* Delete Confirmation */}
       <ConfirmDialog
         isOpen={!!deleteNomineeId}
-        onClose={() => setDeleteNomineeId(null)}
+        onClose={() => {
+          setDeleteNomineeId(null);
+          setDeleteError(null);
+        }}
         onConfirm={handleDeleteConfirm}
-        title="Revoke Nominee Appointment?"
-        message="This will remove this nominee from your designated successors list. They will lose access to any inheritance policies that assign assets to them."
-        confirmText="Revoke Nominee"
+        title="Revoke nominee appointment?"
+        message="This removes the nominee from your designated successors list. They will no longer be eligible to claim assets linked through inheritance policies."
+        confirmText="Revoke nominee"
         loading={loading}
+        error={deleteError}
+      />
+
+      {/* Resend Verification Confirmation */}
+      <ConfirmDialog
+        isOpen={!!resendNominee}
+        onClose={() => {
+          setResendNominee(null);
+          setResendError(null);
+        }}
+        onConfirm={handleResendConfirm}
+        title="Resend verification email?"
+        message={`Send a new verification link to ${resendNominee?.email}? Any previous verification link will be invalidated.`}
+        confirmText="Resend email"
+        variant="primary"
+        loading={loading}
+        error={resendError}
       />
     </div>
   );
 };
 
 export default Nominees;
-
