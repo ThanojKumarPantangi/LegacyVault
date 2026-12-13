@@ -2,7 +2,6 @@ import express from "express";
 import {
   createPolicy,
   getPolicies,
-  getPolicyById,
   updatePolicy,
   deletePolicy,
 } from "../controllers/policyController.js";
@@ -16,7 +15,6 @@ router.use(authorize("USER"));
 
 router.post("/", createPolicy);
 router.get("/", getPolicies);
-router.get("/:id", getPolicyById);
 router.put("/:id", updatePolicy);
 router.delete("/:id", deletePolicy);
 

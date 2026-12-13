@@ -2,7 +2,6 @@ import express from "express";
 import {
   addNominee,
   getNominees,
-  getNomineeById,
   updateNominee,
   deleteNominee,
   verifyNomineeEmailController,
@@ -21,7 +20,6 @@ router.use(authorize("USER"));
 
 router.post("/", addNominee);
 router.get("/", getNominees);
-router.get("/:id", getNomineeById);
 router.put("/:id", updateNominee);
 router.delete("/:id", deleteNominee);
 

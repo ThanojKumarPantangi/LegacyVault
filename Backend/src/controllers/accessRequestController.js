@@ -31,37 +31,3 @@ export const getAccessRequests = asyncHandler(async (req, res) => {
     data: requests,
   });
 });
-
-export const getAccessRequestById = asyncHandler(async (req, res) => {
-  const request = await AccessRequest.findById(req.params.id)
-    .populate({ path: "ownerId", select: "name email" })
-    .populate({ path: "nomineeId", select: "name email relationship" })
-    .populate({ path: "assetId", select: "title category description" });
-
-  if (!request) {
-    const err = new Error("Access request not found");
-    err.statusCode = 404;
-    err.errorCode = "REQUEST_NOT_FOUND";
-    throw err;
-  }
-
-  // Authorization check: User must be owner, nominee, or admin
-  const nomineeProfiles = await Nominee.find({ nomineeUserId: req.user._id });
-  const nomineeIds = nomineeProfiles.map((n) => n._id.toString());
-  const isAuthorized =
-    req.user.role === "ADMIN" ||
-    request.ownerId._id.toString() === req.user._id.toString() ||
-    nomineeIds.includes(request.nomineeId._id.toString());
-
-  if (!isAuthorized) {
-    const err = new Error("Access denied. Unauthorized to view request details.");
-    err.statusCode = 403;
-    err.errorCode = "FORBIDDEN";
-    throw err;
-  }
-
-  res.status(200).json({
-    success: true,
-    data: request,
-  });
-});

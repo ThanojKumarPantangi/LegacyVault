@@ -49,14 +49,6 @@ export const getNominees = asyncHandler(async (req, res) => {
   });
 });
 
-export const getNomineeById = asyncHandler(async (req, res) => {
-  const nominee = await nomineeService.getNomineeById(req.user._id, req.params.id);
-  res.status(200).json({
-    success: true,
-    data: nominee,
-  });
-});
-
 export const updateNominee = asyncHandler(async (req, res) => {
   const { name, email, relationship } = req.body;
   const nominee = await nomineeService.updateNominee(req.user._id, req.params.id, {

@@ -291,11 +291,3 @@ export const sendPasswordResetEmail = async (email, name, resetUrl) => {
   `);
   return await sendEmail({ to: email, subject, html });
 };
-
-// --- PRESERVE LEGACY ALERT FUNCTIONS SO UNRELATED CODE DOES NOT BREAK ---
-export const sendNomineeNotification = async (nomineeEmail, nomineeName, ownerName, inactivityDays) => {
-  const checkUrlAvailable = `${env.CLIENT_URL || "http://localhost:5173"}/login`;
-  return await sendNomineeAvailabilityCheck(nomineeEmail, nomineeName, checkUrlAvailable, checkUrlAvailable);
-};
-
-// Obsolete access request notifications have been removed.

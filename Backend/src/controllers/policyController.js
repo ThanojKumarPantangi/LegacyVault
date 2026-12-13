@@ -44,14 +44,6 @@ export const getPolicies = asyncHandler(async (req, res) => {
   });
 });
 
-export const getPolicyById = asyncHandler(async (req, res) => {
-  const policy = await policyService.getPolicyById(req.user._id, req.params.id);
-  res.status(200).json({
-    success: true,
-    data: policy,
-  });
-});
-
 export const updatePolicy = asyncHandler(async (req, res) => {
   const { nomineeId, inactivityDays, ownerResponseDays, nomineeResponseDays, assets, adminApprovalRequired, status } = req.body;
 

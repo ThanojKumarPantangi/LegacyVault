@@ -73,23 +73,6 @@ export const getPolicies = async (ownerId) => {
 };
 
 /**
- * Retrieves a single policy by ID.
- */
-export const getPolicyById = async (ownerId, policyId) => {
-  const policy = await Policy.findOne({ _id: policyId, ownerId })
-    .populate("nomineeId")
-    .populate("assets");
-
-  if (!policy) {
-    const err = new Error("Policy not found");
-    err.statusCode = 404;
-    err.errorCode = "POLICY_NOT_FOUND";
-    throw err;
-  }
-  return policy;
-};
-
-/**
  * Updates a policy.
  */
 export const updatePolicy = async (

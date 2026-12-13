@@ -126,20 +126,6 @@ export const getNominees = async (ownerId) => {
 };
 
 /**
- * Retrieves a single nominee by ID for an owner.
- */
-export const getNomineeById = async (ownerId, nomineeId) => {
-  const nominee = await Nominee.findOne({ _id: nomineeId, ownerId });
-  if (!nominee) {
-    const err = new Error("Nominee not found");
-    err.statusCode = 404;
-    err.errorCode = "NOMINEE_NOT_FOUND";
-    throw err;
-  }
-  return nominee;
-};
-
-/**
  * Updates a nominee.
  */
 export const updateNominee = async (ownerId, nomineeId, { name, email, relationship }) => {
