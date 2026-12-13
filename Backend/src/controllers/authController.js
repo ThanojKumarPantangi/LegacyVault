@@ -1,6 +1,7 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import * as authService from "../services/authService.js";
 import { logAuditEvent } from "../services/auditService.js";
+import { serializeUser } from "../utils/serializers.js";
 
 /**
  * Initiates User Registration.
@@ -119,7 +120,7 @@ export const login = asyncHandler(async (req, res) => {
     throw err;
   }
 
-  const { user, token } = await authService.loginUser({ email, password });
+  const { user, token, refreshToken } = await authService.loginUser({ email, password });
 
   // Audit Log
   await logAuditEvent({
@@ -134,7 +135,20 @@ export const login = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: "Login successful",
-    data: { user, token },
+    data: { user: serializeUser(user), token, refreshToken },
+  });
+});
+
+/**
+ * Refresh access token handler.
+ */
+export const refresh = asyncHandler(async (req, res) => {
+  const { refreshToken } = req.body;
+  const tokens = await authService.refreshAccessToken(refreshToken);
+
+  res.status(200).json({
+    success: true,
+    data: tokens,
   });
 });
 
@@ -142,6 +156,8 @@ export const login = asyncHandler(async (req, res) => {
  * Logout handler.
  */
 export const logout = asyncHandler(async (req, res) => {
+  await authService.revokeRefreshToken(req.user?._id, req.body?.refreshToken);
+
   if (req.user) {
     await logAuditEvent({
       actorId: req.user._id,
@@ -166,6 +182,77 @@ export const getMe = asyncHandler(async (req, res) => {
   const user = await authService.getUserProfile(req.user._id);
   res.status(200).json({
     success: true,
-    data: user,
+    data: serializeUser(user),
+  });
+});
+
+/**
+ * Update profile name handler.
+ */
+export const updateProfile = asyncHandler(async (req, res) => {
+  const user = await authService.updateUserProfile(req.user._id, {
+    name: req.body.name,
+  });
+
+  await logAuditEvent({
+    actorId: req.user._id,
+    action: "PROFILE_UPDATED",
+    resourceType: "User",
+    resourceId: req.user._id,
+    ipAddress: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Profile name updated successfully.",
+    data: serializeUser(user),
+  });
+});
+
+/**
+ * Change password handler for authenticated users.
+ */
+export const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  const result = await authService.changeUserPassword(req.user._id, {
+    currentPassword,
+    newPassword,
+  });
+
+  await logAuditEvent({
+    actorId: req.user._id,
+    action: "PASSWORD_CHANGED",
+    resourceType: "User",
+    resourceId: req.user._id,
+    ipAddress: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
+
+  res.status(200).json({
+    success: true,
+    message: result.message,
+  });
+});
+
+/**
+ * Records a manual pulse signal for the authenticated user.
+ */
+export const sendPulse = asyncHandler(async (req, res) => {
+  const user = await authService.recordPulseSignal(req.user._id);
+
+  await logAuditEvent({
+    actorId: req.user._id,
+    action: "PULSE_SIGNAL_SENT",
+    resourceType: "User",
+    resourceId: req.user._id,
+    ipAddress: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Pulse signal recorded! Inactivity countdown has been reset.",
+    data: serializeUser(user),
   });
 });
