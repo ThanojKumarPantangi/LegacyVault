@@ -3,22 +3,22 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import Button from "./Button.jsx";
 
 const ErrorState = ({
-  title = "Failed to load data",
-  message = "An error occurred while loading this content.",
+  title = "Unable to load records",
+  message = "An error occurred while retrieving this data.",
   onRetry,
 }) => {
   return (
-    <div className="flex flex-col items-center justify-center text-center p-8 sm:p-10 border border-rose-200 dark:border-rose-900/40 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 max-w-md mx-auto my-6">
-      <div className="p-3 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 mb-3">
-        <AlertCircle className="w-6 h-6" />
+    <div className="flex flex-col items-center justify-center text-center px-6 py-10 border border-[var(--status-danger-border)] rounded-xl bg-[var(--status-danger-tint)] max-w-md mx-auto my-6">
+      <div className="w-10 h-10 rounded-lg bg-[var(--bg-surface)] text-[var(--status-danger)] border border-[var(--status-danger-border)] flex items-center justify-center mb-3">
+        <AlertCircle className="w-5 h-5" />
       </div>
-      <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
-      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 mb-5 leading-relaxed max-w-xs">
+      <h3 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
+      <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 mb-5 leading-relaxed max-w-xs">
         {message}
       </p>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry} icon={RefreshCw}>
-          Try Again
+          Retry request
         </Button>
       )}
     </div>
@@ -26,4 +26,3 @@ const ErrorState = ({
 };
 
 export default ErrorState;
-
