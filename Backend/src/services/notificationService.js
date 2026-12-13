@@ -86,6 +86,49 @@ export const setEmailHook = (hook) => {
   emailHook = hook;
 };
 
+const EMAIL_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const EMAIL_RATE_LIMIT_MAX = 5; // max emails per recipient per window
+const emailSendTimestamps = new Map();
+
+/**
+ * Enforces a sliding-window per-recipient rate limit on outbound emails.
+ */
+const enforceEmailRateLimit = (to) => {
+  const recipients = (Array.isArray(to) ? to : [to])
+    .filter(Boolean)
+    .map((email) => String(email).toLowerCase().trim());
+
+  const now = Date.now();
+  const windowStart = now - EMAIL_RATE_LIMIT_WINDOW_MS;
+
+  for (const recipient of recipients) {
+    const recent = (emailSendTimestamps.get(recipient) || []).filter((ts) => ts > windowStart);
+
+    if (recent.length >= EMAIL_RATE_LIMIT_MAX) {
+      emailSendTimestamps.set(recipient, recent);
+      const err = new Error("Too many emails sent to this address. Please try again later.");
+      err.statusCode = 429;
+      err.errorCode = "EMAIL_RATE_LIMIT_EXCEEDED";
+      throw err;
+    }
+
+    recent.push(now);
+    emailSendTimestamps.set(recipient, recent);
+  }
+
+  // Prune stale entries from other recipients to keep map bounded
+  if (emailSendTimestamps.size > 1000) {
+    for (const [key, timestamps] of emailSendTimestamps.entries()) {
+      const active = timestamps.filter((ts) => ts > windowStart);
+      if (active.length === 0) {
+        emailSendTimestamps.delete(key);
+      } else {
+        emailSendTimestamps.set(key, active);
+      }
+    }
+  }
+};
+
 /**
  * Sends an email using Brevo's API. Logs to console as fallback in development if API key is missing.
  */
@@ -93,6 +136,9 @@ export const sendEmail = async ({ to, subject, html, attachments }) => {
   if (emailHook) {
     return await emailHook({ to, subject, html, attachments });
   }
+
+  enforceEmailRateLimit(to);
+
   try {
     // Development/Test Fallback when Brevo configuration is missing
     if (!env.BREVO_API_KEY || !env.MAIL_FROM || !env.MAIL_FROM_NAME) {
