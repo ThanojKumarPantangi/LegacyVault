@@ -1,62 +1,107 @@
 import React from "react";
 import { Outlet, Navigate, Link } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { Shield, Lock } from "lucide-react";
+import { Lock, ShieldCheck, Clock } from "lucide-react";
 import ThemeToggle from "../components/common/ThemeToggle.jsx";
+import BrandMark from "../components/common/BrandMark.jsx";
 
 const AuthLayout = () => {
   const { isAuthenticated, user } = useSelector((state) => state.auth);
 
   if (isAuthenticated && user) {
-    // Redirect if already logged in based on role
     if (user.role === "ADMIN") return <Navigate to="/admin/dashboard" replace />;
-    if (user.role === "NOMINEE") return <Navigate to="/nominee/dashboard" replace />;
     return <Navigate to="/user/dashboard" replace />;
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col justify-between transition-colors duration-200">
-      {/* Top Header */}
-      <header className="w-full border-b border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/60 backdrop-blur-md px-6 py-3.5 z-20">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 dark:bg-blue-500 flex items-center justify-center text-white shadow-xs group-hover:bg-blue-700 transition-colors">
-              <Shield className="w-4.5 h-4.5" />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-bold text-slate-900 dark:text-white text-base tracking-tight leading-tight">
-                LegacyVault
-              </span>
-              <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                Digital Inheritance
-              </span>
-            </div>
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col justify-between">
+      {/* Top Bar */}
+      <header className="w-full border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-sm px-4 sm:px-6 py-3.5">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
+          <Link to="/" className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg">
+            <BrandMark subtitle="Digital custody" />
           </Link>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-              <Lock className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-              <span>AES-256-GCM Encrypted</span>
+          <div className="flex items-center gap-2.5">
+            <div className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-subtle)] font-mono">
+              <Lock className="w-3 h-3 text-[var(--status-success)]" />
+              <span>AES-256-GCM</span>
             </div>
             <ThemeToggle />
           </div>
         </div>
       </header>
 
-      {/* Main Container */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 my-auto z-10">
-        <div className="w-full max-w-md">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl shadow-slate-950/5 dark:shadow-slate-950/30 p-6 sm:p-8">
-            <Outlet />
+      {/* Main Split Container */}
+      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
+        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          {/* Custody Context Column */}
+          <aside className="hidden lg:block lg:col-span-5 space-y-6 pr-4">
+            <div className="space-y-3">
+              <h1 className="font-display text-3xl font-medium text-[var(--text-primary)] tracking-tight leading-[1.18]">
+                Private digital custody, delivered only when continuity requires it.
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-md">
+                Keep credentials, recovery phrases, and estate documents encrypted while you are active, with verified handover rules if you become unreachable.
+              </p>
+            </div>
+
+            <div className="border-t border-[var(--border-subtle)] pt-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <Lock className="w-4 h-4 text-[var(--accent-primary-ink)] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">
+                    Encrypted vault storage
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
+                    Text credentials and attached documents are encrypted prior to persistence.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="w-4 h-4 text-[var(--accent-primary-ink)] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">
+                    Email-verified nominees
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
+                    Recipients must confirm their identity before any inheritance policy can release assets.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Clock className="w-4 h-4 text-[var(--accent-seal)] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">
+                    Multi-stage grace verification
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
+                    Sign-ins or manual pulse checks reset your inactivity timer and halt pending releases.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          {/* Form Surface */}
+          <div className="lg:col-span-7 w-full max-w-md mx-auto lg:max-w-lg">
+            <div
+              className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-8"
+              style={{ boxShadow: "var(--shadow-card)" }}
+            >
+              <Outlet />
+            </div>
           </div>
         </div>
       </main>
 
       {/* Footer */}
-      <footer className="w-full border-t border-slate-200/70 dark:border-slate-800/70 py-4 px-6 text-center text-xs text-slate-400 dark:text-slate-500">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>&copy; {new Date().getFullYear()} LegacyVault. All rights reserved.</span>
-          <span className="text-[11px]">Confidential Digital Asset Custody & Succession</span>
+      <footer className="w-full border-t border-[var(--border-subtle)] py-4 px-4 sm:px-6 text-xs text-[var(--text-muted)]">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>&copy; {new Date().getFullYear()} LegacyVault</span>
+          <span>Confidential Digital Asset Custody &amp; Succession</span>
         </div>
       </footer>
     </div>
@@ -64,4 +109,3 @@ const AuthLayout = () => {
 };
 
 export default AuthLayout;
-
