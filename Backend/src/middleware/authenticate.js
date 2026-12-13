@@ -34,8 +34,10 @@ export const authenticate = async (req, res, next) => {
       return next(err);
     }
 
-    // Fetch user
-    const user = await User.findById(decoded.userId);
+    // Fetch minimal user fields without Mongoose document hydration
+    const user = await User.findById(decoded.userId)
+      .select("_id role email lastActiveAt")
+      .lean();
     if (!user) {
       const err = new Error("User associated with this token no longer exists.");
       err.statusCode = 401;
@@ -43,12 +45,14 @@ export const authenticate = async (req, res, next) => {
       return next(err);
     }
 
-    // Update lastActiveAt if more than 1 minute has passed since the last update
-    const oneMinuteAgo = new Date(Date.now() - 60 * 1000);
-    if (user.lastActiveAt < oneMinuteAgo) {
-      user.lastActiveAt = new Date();
-      // Use fire-and-forget save or await it. Let's await it to keep it reliable.
-      await user.save();
+    // Update lastActiveAt at most once every 12 hours (non-blocking)
+    const twelveHoursAgo = new Date(Date.now() - 12 * 60 * 60 * 1000);
+    if (!user.lastActiveAt || new Date(user.lastActiveAt) < twelveHoursAgo) {
+      const now = new Date();
+      user.lastActiveAt = now;
+      User.updateOne({ _id: user._id }, { $set: { lastActiveAt: now } }).catch((err) => {
+        console.error("[AUTH LAST_ACTIVE UPDATE ERROR]:", err.message);
+      });
     }
 
     req.user = user;
