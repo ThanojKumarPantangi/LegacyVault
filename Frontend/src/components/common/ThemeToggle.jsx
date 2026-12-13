@@ -1,5 +1,5 @@
 import React from "react";
-import { useTheme } from "../../context/ThemeContext.jsx";
+import { useTheme } from "../../context/useTheme.js";
 import { Sun, Moon, Monitor } from "lucide-react";
 
 const ThemeToggle = ({ className = "", showLabel = false }) => {
@@ -20,16 +20,16 @@ const ThemeToggle = ({ className = "", showLabel = false }) => {
     <button
       type="button"
       onClick={cycleTheme}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white transition-all duration-150 cursor-pointer shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-xs font-medium ${className}`}
-      aria-label={`Current theme: ${theme}. Click to change theme`}
-      title={`Theme: ${theme.charAt(0).toUpperCase() + theme.slice(1)} (Click to switch)`}
+      className={`inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] text-xs font-medium ${className}`}
+      aria-label={`Current theme: ${getLabel()}. Click to switch theme`}
+      title={`Theme: ${getLabel()} (click to cycle)`}
     >
       {theme === "system" ? (
-        <Monitor className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+        <Monitor className="w-3.5 h-3.5 text-[var(--accent-primary-ink)]" />
       ) : resolvedTheme === "dark" ? (
-        <Sun className="w-3.5 h-3.5 text-amber-500" />
+        <Sun className="w-3.5 h-3.5 text-[var(--accent-seal)]" />
       ) : (
-        <Moon className="w-3.5 h-3.5 text-indigo-600" />
+        <Moon className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
       )}
       {showLabel && <span>{getLabel()}</span>}
     </button>
@@ -37,4 +37,3 @@ const ThemeToggle = ({ className = "", showLabel = false }) => {
 };
 
 export default ThemeToggle;
-

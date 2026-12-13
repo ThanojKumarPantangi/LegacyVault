@@ -1,83 +1,73 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { ThemeContext } from "./useTheme.js";
 
-const ThemeContext = createContext();
+const getSystemDark = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia &&
+  window.matchMedia("(prefers-color-scheme: dark)").matches;
 
 export const ThemeProvider = ({ children }) => {
   const [theme, setTheme] = useState(() => {
     try {
       const saved = localStorage.getItem("legacyvault-theme");
-      if (saved && (saved === "light" || saved === "dark" || saved === "system")) {
+      if (saved === "light" || saved === "dark" || saved === "system") {
         return saved;
       }
     } catch (_err) {
-      // Storage unavailable or disabled
+      // Storage unavailable
     }
-    return "dark"; // Default to dark for security vault aesthetic
+    return "dark";
   });
 
-  const [resolvedTheme, setResolvedTheme] = useState(() => {
-    const isSystemDark = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const saved = typeof window !== "undefined" ? localStorage.getItem("legacyvault-theme") : "dark";
-    if (saved === "system") return isSystemDark ? "dark" : "light";
-    return saved || (isSystemDark ? "dark" : "light");
-  });
+  const [systemDark, setSystemDark] = useState(getSystemDark);
 
-  const applyTheme = useCallback((targetTheme) => {
-    const isSystemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const effectiveTheme = targetTheme === "system" ? (isSystemDark ? "dark" : "light") : targetTheme;
-    setResolvedTheme(effectiveTheme);
+  const resolvedTheme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("legacyvault-theme", theme);
+    } catch (_err) {
+      // Storage unavailable
+    }
 
     const root = document.documentElement;
-    if (effectiveTheme === "dark") {
+    if (resolvedTheme === "dark") {
       root.classList.add("dark");
       root.setAttribute("data-theme", "dark");
     } else {
       root.classList.remove("dark");
       root.setAttribute("data-theme", "light");
     }
-  }, []);
+  }, [theme, resolvedTheme]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem("legacyvault-theme", theme);
-    } catch (_err) {
-      // Storage unavailable or disabled
-    }
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const handler = (e) => setSystemDark(e.matches);
 
-    applyTheme(theme);
-
-    if (theme === "system") {
-      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      const handler = () => applyTheme("system");
-      if (mediaQuery.addEventListener) {
-        mediaQuery.addEventListener("change", handler);
-        return () => mediaQuery.removeEventListener("change", handler);
-      } else if (mediaQuery.addListener) {
-        mediaQuery.addListener(handler);
-        return () => mediaQuery.removeListener(handler);
-      }
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener("change", handler);
+      return () => mediaQuery.removeEventListener("change", handler);
     }
-  }, [theme, applyTheme]);
+    mediaQuery.addListener(handler);
+    return () => mediaQuery.removeListener(handler);
+  }, []);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      if (prev === "dark") return "light";
-      return "dark";
-    });
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, resolvedTheme, isDark: resolvedTheme === "dark" }}>
+    <ThemeContext.Provider
+      value={{
+        theme,
+        setTheme,
+        toggleTheme,
+        resolvedTheme,
+        isDark: resolvedTheme === "dark",
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );
 };
-
-export const useTheme = () => {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error("useTheme must be used within a ThemeProvider");
-  }
-  return context;
-};
-
