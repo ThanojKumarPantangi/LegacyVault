@@ -1,6 +1,7 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import * as assetService from "../services/assetService.js";
 import { logAuditEvent } from "../services/auditService.js";
+import { serializeAssetSummary, serializeAssetDetail } from "../utils/serializers.js";
 
 export const createAsset = asyncHandler(async (req, res) => {
   const { title, category, description, sensitiveData } = req.body;
@@ -30,7 +31,7 @@ export const createAsset = asyncHandler(async (req, res) => {
   res.status(201).json({
     success: true,
     message: "Asset created successfully",
-    data: asset,
+    data: serializeAssetSummary(asset),
   });
 });
 
@@ -38,7 +39,7 @@ export const getAssets = asyncHandler(async (req, res) => {
   const assets = await assetService.getAssetsByOwner(req.user._id);
   res.status(200).json({
     success: true,
-    data: assets,
+    data: assets.map(serializeAssetSummary),
   });
 });
 
@@ -56,7 +57,7 @@ export const getAssetById = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    data: asset,
+    data: serializeAssetDetail(asset),
   });
 });
 
@@ -81,7 +82,7 @@ export const updateAsset = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: "Asset updated successfully",
-    data: asset,
+    data: serializeAssetSummary(asset),
   });
 });
 
