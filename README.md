@@ -83,14 +83,3 @@ npm install
 npm run dev
 ```
 The web app will run on `http://localhost:5173`.
-
----
-
-## End-to-End Test Runner
-
-To execute the programmatic integration verification showing registering, asset encryption, nominee mapping, policy trigger, simulated inactivity, admin approval, and secure decryption:
-```bash
-cd Backend
-node src/testFlow.js
-```
-This runs the full workflow in isolation and outputs logging details to verify compliance.

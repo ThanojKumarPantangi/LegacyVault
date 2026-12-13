@@ -81,11 +81,6 @@ const generateEmailTemplate = (content) => `
 `;
 
 
-export let emailHook = null;
-export const setEmailHook = (hook) => {
-  emailHook = hook;
-};
-
 const EMAIL_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const EMAIL_RATE_LIMIT_MAX = 5; // max emails per recipient per window
 const emailSendTimestamps = new Map();
@@ -133,10 +128,6 @@ const enforceEmailRateLimit = (to) => {
  * Sends an email using Brevo's API. Logs to console as fallback in development if API key is missing.
  */
 export const sendEmail = async ({ to, subject, html, attachments }) => {
-  if (emailHook) {
-    return await emailHook({ to, subject, html, attachments });
-  }
-
   enforceEmailRateLimit(to);
 
   try {
