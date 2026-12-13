@@ -1,7 +1,6 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { AccessRequest } from "../models/AccessRequest.js";
 import { Nominee } from "../models/Nominee.js";
-import * as verificationService from "../services/verificationService.js";
 
 // Manual access requests are deprecated and handled automatically by the inactivity workflow.
 
