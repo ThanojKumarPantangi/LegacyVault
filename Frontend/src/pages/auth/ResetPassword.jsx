@@ -3,7 +3,8 @@ import { useSearchParams, Link } from "react-router-dom";
 import apiClient from "../../services/apiClient.js";
 import Input from "../../components/common/Input.jsx";
 import Button from "../../components/common/Button.jsx";
-import { CheckCircle2, Lock, ArrowLeft, ArrowRight, AlertCircle } from "lucide-react";
+import AlertBanner from "../../components/common/AlertBanner.jsx";
+import { CheckCircle2, Lock, ArrowLeft } from "lucide-react";
 
 const ResetPassword = () => {
   const [searchParams] = useSearchParams();
@@ -51,26 +52,21 @@ const ResetPassword = () => {
 
   return (
     <div>
-      <div className="mb-6 text-center">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-          Set New Password
+      <div className="mb-6">
+        <h2 className="font-display text-2xl font-medium text-[var(--text-primary)] tracking-tight">
+          Set new password
         </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-          Enter a secure replacement password for your LegacyVault account
+        <p className="text-xs text-[var(--text-secondary)] mt-1">
+          Choose a replacement password for your LegacyVault account.
         </p>
       </div>
 
       {!success ? (
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && (
-            <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs rounded-lg flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-              <span>{error}</span>
-            </div>
-          )}
+          {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
           <Input
-            label="New Master Password"
+            label="New master password"
             id="newPassword"
             type="password"
             icon={Lock}
@@ -81,7 +77,7 @@ const ResetPassword = () => {
           />
 
           <Input
-            label="Confirm New Password"
+            label="Confirm new password"
             id="confirmPassword"
             type="password"
             icon={Lock}
@@ -91,36 +87,34 @@ const ResetPassword = () => {
             required
           />
 
-          <Button type="submit" loading={loading} className="w-full mt-2" size="md">
-            <span>Reset Password</span>
-            <ArrowRight className="w-4 h-4 ml-1" />
+          <Button type="submit" loading={loading} className="w-full mt-1" size="md">
+            Save new password
           </Button>
         </form>
       ) : (
         <div className="text-center flex flex-col items-center py-2">
-          <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center mb-4">
-            <CheckCircle2 className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-xl bg-[var(--status-success-tint)] text-[var(--status-success)] border border-[var(--status-success-border)] flex items-center justify-center mb-4">
+            <CheckCircle2 className="w-5.5 h-5.5" />
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Password Updated</h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 mb-6 leading-relaxed max-w-sm">
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">Password updated</h3>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-2 mb-6 leading-relaxed max-w-sm">
             {message}
           </p>
           <Link to="/login" className="w-full">
             <Button className="w-full" size="md">
-              <span>Sign In with New Password</span>
-              <ArrowRight className="w-4 h-4 ml-1" />
+              Sign in with new password
             </Button>
           </Link>
         </div>
       )}
 
-      <div className="mt-6 border-t border-slate-100 dark:border-slate-800 pt-4 text-center">
+      <div className="mt-6 border-t border-[var(--border-subtle)] pt-4 text-center">
         <Link
           to="/login"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Sign In
+          Back to sign in
         </Link>
       </div>
     </div>
@@ -128,4 +122,3 @@ const ResetPassword = () => {
 };
 
 export default ResetPassword;
-
