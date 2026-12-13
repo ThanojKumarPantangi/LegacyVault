@@ -12,10 +12,14 @@ import Button from "../../components/common/Button.jsx";
 import Modal from "../../components/common/Modal.jsx";
 import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
 import Input from "../../components/common/Input.jsx";
+import Textarea from "../../components/common/Textarea.jsx";
 import Select from "../../components/common/Select.jsx";
 import EmptyState from "../../components/common/EmptyState.jsx";
+import ErrorState from "../../components/common/ErrorState.jsx";
+import AlertBanner from "../../components/common/AlertBanner.jsx";
 import Spinner from "../../components/common/Spinner.jsx";
 import Badge from "../../components/common/Badge.jsx";
+import { CardGridSkeleton } from "../../components/common/Skeleton.jsx";
 import {
   FolderLock,
   Plus,
@@ -47,21 +51,23 @@ const CATEGORIES = [
   { value: "OTHER", label: "Other Confidential Asset" },
 ];
 
+const CATEGORY_LABELS = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.label]));
+
 const Assets = () => {
   const dispatch = useDispatch();
-  const { items = [], selectedAsset, loading } = useSelector((state) => state.assets);
+  const { items = [], selectedAsset, loading, error } = useSelector((state) => state.assets);
 
-  // Search & filter
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("");
 
-  // Modal states
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [deleteAssetId, setDeleteAssetId] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [addError, setAddError] = useState(null);
+  const [detailsError, setDetailsError] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
 
-  // Add Asset form states
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("BANK_ACCOUNT");
   const [description, setDescription] = useState("");
@@ -80,6 +86,7 @@ const Assets = () => {
     setSensitiveData("");
     setFile(null);
     setFormErrors({});
+    setAddError(null);
     setIsAddOpen(true);
   };
 
@@ -94,6 +101,7 @@ const Assets = () => {
   const handleCreateAsset = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
+    setAddError(null);
 
     const formData = new FormData();
     formData.append("title", title);
@@ -105,15 +113,22 @@ const Assets = () => {
     const result = await dispatch(createAsset(formData));
     if (createAsset.fulfilled.match(result)) {
       setIsAddOpen(false);
+      setAddError(null);
       dispatch(fetchAssets());
+    } else {
+      setAddError(result.payload || "Failed to store asset.");
     }
   };
 
-  const handleViewDetails = (assetId) => {
+  const handleViewDetails = async (assetId) => {
     dispatch(clearAssetDetails());
-    dispatch(fetchAssetDetails(assetId));
+    setDetailsError(null);
     setIsDetailsOpen(true);
     setCopied(false);
+    const result = await dispatch(fetchAssetDetails(assetId));
+    if (fetchAssetDetails.rejected.match(result)) {
+      setDetailsError(result.payload || "Failed to decrypt asset details.");
+    }
   };
 
   const handleCopyNotes = (text) => {
@@ -125,14 +140,18 @@ const Assets = () => {
 
   const handleDeleteConfirm = async () => {
     if (deleteAssetId) {
+      setDeleteError(null);
       const result = await dispatch(deleteAsset(deleteAssetId));
       if (deleteAsset.fulfilled.match(result)) {
         setDeleteAssetId(null);
+      } else {
+        setDeleteError(result.payload || "Failed to purge asset.");
       }
     }
   };
 
   const handleDownloadFile = async (assetId, originalName) => {
+    setDetailsError(null);
     try {
       const res = await apiClient.get(`/assets/${assetId}/file`, {
         responseType: "blob",
@@ -147,7 +166,7 @@ const Assets = () => {
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      alert("Failed to download decrypted file. Unauthorized or file corrupted.");
+      setDetailsError(err.message || "Failed to download decrypted file.");
     }
   };
 
@@ -155,45 +174,56 @@ const Assets = () => {
     return items.filter((asset) => {
       const matchesSearch =
         asset.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (asset.description && asset.description.toLowerCase().includes(searchQuery.toLowerCase()));
-      const matchesCat = !selectedCategoryFilter || asset.category === selectedCategoryFilter;
+        (asset.description &&
+          asset.description.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesCat =
+        !selectedCategoryFilter || asset.category === selectedCategoryFilter;
       return matchesSearch && matchesCat;
     });
   }, [items, searchQuery, selectedCategoryFilter]);
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
-        title="Confidential Vault Assets"
-        subtitle="Manage encrypted accounts, private notes, credentials, and confidential succession documents."
+        title="Confidential vault assets"
+        subtitle="Store encrypted accounts, credentials, private directives, and confidential succession documents."
         action={
           <Button onClick={handleAddOpen} icon={Plus} size="md">
-            New Vault Asset
+            New vault asset
           </Button>
         }
       />
 
-      {/* Controls Bar */}
+      {error && items.length > 0 && !isAddOpen && !isDetailsOpen && !deleteAssetId && (
+        <AlertBanner tone="error">{error}</AlertBanner>
+      )}
+
+      {/* Search & Filter Controls */}
       {items.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 rounded-xl shadow-2xs">
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+        <div
+          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 rounded-xl"
+          style={{ boxShadow: "var(--shadow-card)" }}
+        >
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Search assets..."
+              placeholder="Search by title or summary..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              aria-label="Search assets"
+              className="w-full h-9 pl-9 pr-3 text-xs sm:text-sm bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--focus-ring)] transition-colors"
             />
           </div>
 
-          <div className="w-full sm:w-60">
+          <div className="w-full sm:w-64">
             <select
               value={selectedCategoryFilter}
               onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+              aria-label="Filter by category"
+              className="w-full h-9 px-3 text-xs sm:text-sm bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--focus-ring)] cursor-pointer"
             >
-              <option value="">All Categories ({items.length})</option>
+              <option value="">All categories ({items.length})</option>
               {CATEGORIES.map((cat) => (
                 <option key={cat.value} value={cat.value}>
                   {cat.label}
@@ -205,24 +235,29 @@ const Assets = () => {
       )}
 
       {loading && items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 gap-3">
-          <Spinner size="lg" className="text-blue-600 dark:text-blue-400" />
-          <span className="text-xs text-slate-500">Decrypting vault index...</span>
-        </div>
+        <CardGridSkeleton count={3} />
+      ) : error && items.length === 0 ? (
+        <ErrorState
+          title="Unable to load vault assets"
+          message={error}
+          onRetry={() => dispatch(fetchAssets())}
+        />
       ) : items.length === 0 ? (
         <EmptyState
-          title="No Confidential Assets Deposited"
-          description="Assets deposited here are encrypted with AES-256-GCM. Map them to your appointed nominees via Inheritance Policies."
+          title="No confidential assets deposited"
+          description="Assets stored here are encrypted with AES-256-GCM. Link them to appointed nominees through Inheritance Policies."
           icon={FolderLock}
-          actionText="Deposit First Asset"
+          actionText="Deposit first asset"
           onAction={handleAddOpen}
         />
       ) : filteredAssets.length === 0 ? (
-        <div className="p-8 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl my-6">
-          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-            No assets match your search
+        <div className="p-8 text-center bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl my-4">
+          <p className="text-sm font-semibold text-[var(--text-primary)]">
+            No assets match your current filters
           </p>
-          <p className="text-xs text-slate-500 mt-1">Try resetting the category filter or search query.</p>
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            Reset the category filter or search query to view all vault records.
+          </p>
           <Button
             variant="outline"
             size="sm"
@@ -232,77 +267,99 @@ const Assets = () => {
               setSelectedCategoryFilter("");
             }}
           >
-            Clear Filters
+            Clear filters
           </Button>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredAssets.map((asset) => (
-            <div
+            <article
               key={asset._id}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm transition-all duration-150 flex flex-col justify-between"
+              className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] rounded-xl p-5 transition-colors duration-150 flex flex-col justify-between"
+              style={{ boxShadow: "var(--shadow-card)" }}
             >
               <div>
-                <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center justify-between gap-2 mb-3.5">
                   <Badge status="default">
-                    {asset.category.replace(/_/g, " ")}
+                    {CATEGORY_LABELS[asset.category] || asset.category.replace(/_/g, " ")}
                   </Badge>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => handleViewDetails(asset._id)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
-                      title="Decrypt & View Details"
+                      aria-label={`Decrypt and inspect ${asset.title}`}
+                      title="Decrypt and view details"
+                      className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                     >
                       <Eye className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => setDeleteAssetId(asset._id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md transition-colors cursor-pointer"
-                      title="Delete Asset"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteAssetId(asset._id);
+                      }}
+                      aria-label={`Delete ${asset.title}`}
+                      title="Delete asset"
+                      className="p-1.5 text-[var(--text-muted)] hover:text-[var(--status-danger)] hover:bg-[var(--status-danger-tint)] rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                  {asset.title}
+                <h3 className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                  <button
+                    type="button"
+                    onClick={() => handleViewDetails(asset._id)}
+                    className="hover:text-[var(--accent-primary-ink)] transition-colors text-left truncate w-full cursor-pointer focus:outline-none focus-visible:underline"
+                  >
+                    {asset.title}
+                  </button>
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
+                <p className="text-xs text-[var(--text-secondary)] mt-1.5 line-clamp-2 leading-relaxed">
                   {asset.description || "No public summary provided."}
                 </p>
               </div>
 
-              <div className="border-t border-slate-100 dark:border-slate-800/80 mt-5 pt-3.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                <span className="flex items-center gap-1.5">
-                  <Calendar className="w-3 h-3 text-slate-400" />
+              <div className="border-t border-[var(--border-subtle)] mt-5 pt-3.5 flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[11px]">
+                  <Calendar className="w-3.5 h-3.5" />
                   {new Date(asset.createdAt).toLocaleDateString()}
                 </span>
                 {asset.fileMetadata?.originalName ? (
-                  <span className="text-[10px] font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200/60 dark:border-blue-900/40 flex items-center gap-1 truncate max-w-[130px]">
+                  <span className="text-[11px] font-medium text-[var(--accent-primary-ink)] bg-[var(--accent-primary-tint)] px-2 py-0.5 rounded-md border border-[var(--accent-primary-border)] inline-flex items-center gap-1 truncate max-w-[140px]">
                     <FileText className="w-3 h-3 shrink-0" />
                     <span className="truncate">{asset.fileMetadata.originalName}</span>
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-success)]">
                     <Lock className="w-3 h-3" /> Encrypted text
                   </span>
                 )}
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
 
       {/* Add Asset Modal */}
-      <Modal isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} title="Deposit Asset into Secure Vault" size="lg">
+      <Modal
+        isOpen={isAddOpen}
+        onClose={() => {
+          setIsAddOpen(false);
+          setAddError(null);
+        }}
+        title="Deposit asset into vault"
+        subtitle="Sensitive credentials and files are encrypted prior to database storage."
+        size="lg"
+        error={addError}
+      >
         <form onSubmit={handleCreateAsset} className="space-y-4">
           <Input
-            label="Asset Title"
+            label="Asset title"
             id="title"
-            placeholder="e.g. Primary Commercial Bank PINs & Wire Info"
+            placeholder="e.g. Primary commercial bank PINs & wire instructions"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             error={formErrors.title}
@@ -310,7 +367,7 @@ const Assets = () => {
           />
 
           <Select
-            label="Asset Classification"
+            label="Asset classification"
             id="category"
             options={CATEGORIES}
             placeholder=""
@@ -319,46 +376,40 @@ const Assets = () => {
             required
           />
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Public Description (Unencrypted index reference)
-            </label>
-            <textarea
-              placeholder="Provide a general summary (e.g. 'Account held at Chase Bank, branch #441')"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-750 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-3 focus:ring-blue-500/20 focus:border-blue-600 min-h-[75px]"
-            />
-          </div>
+          <Textarea
+            label="Public description"
+            id="description"
+            rows={2}
+            placeholder="Optional unencrypted summary (e.g. Account held at Chase Bank, branch #441)"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            helperText="Visible in your vault index without decrypting the payload."
+          />
 
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>Sensitive Credentials & Notes (AES-256 Encrypted)</span>
-              </label>
-            </div>
-            <textarea
-              placeholder="Paste password keys, seed phrases, PINs, or security notes here. This data is strictly encrypted prior to database storage."
-              value={sensitiveData}
-              onChange={(e) => setSensitiveData(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-750 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-3 focus:ring-blue-500/20 focus:border-blue-600 min-h-[100px]"
-            />
-          </div>
+          <Textarea
+            label="Sensitive credentials & notes (AES-256 encrypted)"
+            labelIcon={Lock}
+            id="sensitiveData"
+            rows={4}
+            placeholder="Paste passwords, seed phrases, PINs, or private notes. Encrypted before storage."
+            value={sensitiveData}
+            onChange={(e) => setSensitiveData(e.target.value)}
+            textareaClassName="font-mono text-xs bg-[var(--bg-subtle)]"
+          />
 
-          {/* Confidential File Upload */}
+          {/* File Upload */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Attach Confidential File (Encrypted)
+            <label className="text-xs font-medium text-[var(--text-secondary)]">
+              Attach confidential file (encrypted)
             </label>
 
-            <div className="w-full border border-dashed border-slate-300 dark:border-slate-750 rounded-xl p-4 bg-slate-50/50 dark:bg-slate-950/40">
+            <div className="w-full border border-dashed border-[var(--border-strong)] rounded-xl p-4 bg-[var(--bg-subtle)]/60">
               {!file ? (
-                <div className="flex flex-col items-center justify-center text-center py-3">
-                  <UploadCloud className="w-8 h-8 text-slate-400 mb-2" />
+                <div className="flex flex-col items-center justify-center text-center py-2.5">
+                  <UploadCloud className="w-7 h-7 text-[var(--text-muted)] mb-2" />
                   <label
                     htmlFor="asset-file-upload"
-                    className="cursor-pointer text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                    className="cursor-pointer text-xs font-semibold text-[var(--accent-primary-ink)] hover:underline"
                   >
                     Select confidential document to encrypt
                     <input
@@ -369,19 +420,19 @@ const Assets = () => {
                       className="sr-only"
                     />
                   </label>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Supports PDF, JPG, PNG, WebP (Max 40 MB)
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                    Supports PDF, JPG, PNG, WebP (up to 40 MB)
                   </p>
                 </div>
               ) : (
-                <div className="flex items-center justify-between gap-3 p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-3 p-2.5 bg-[var(--bg-surface)] rounded-lg border border-[var(--border-subtle)]">
                   <div className="flex items-center gap-3 min-w-0">
-                    <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <FileText className="w-4.5 h-4.5 text-[var(--accent-primary-ink)] shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                      <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                         {file.name}
                       </p>
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[11px] font-mono text-[var(--text-muted)]">
                         {(file.size / (1024 * 1024)).toFixed(2)} MB
                       </p>
                     </div>
@@ -389,7 +440,8 @@ const Assets = () => {
                   <button
                     type="button"
                     onClick={() => setFile(null)}
-                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    aria-label="Remove attached file"
+                    className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--status-danger)] hover:bg-[var(--status-danger-tint)] transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -398,35 +450,46 @@ const Assets = () => {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[var(--border-subtle)]">
             <Button variant="secondary" onClick={() => setIsAddOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={loading}>
-              Encrypt & Store Asset
+              Encrypt &amp; store asset
             </Button>
           </div>
         </form>
       </Modal>
 
       {/* Asset Details Modal */}
-      <Modal isOpen={isDetailsOpen} onClose={() => setIsDetailsOpen(false)} title="Decrypted Asset Record" size="lg">
+      <Modal
+        isOpen={isDetailsOpen}
+        onClose={() => {
+          setIsDetailsOpen(false);
+          setDetailsError(null);
+        }}
+        title="Decrypted asset record"
+        subtitle="Displayed in memory only for your active session."
+        size="lg"
+        error={detailsError}
+      >
         {loading && !selectedAsset ? (
           <div className="flex flex-col items-center justify-center py-12 gap-3">
-            <Spinner size="md" className="text-blue-600 dark:text-blue-400" />
-            <span className="text-xs text-slate-500">Decrypting master record...</span>
+            <Spinner size="md" className="text-[var(--accent-primary)]" />
+            <span className="text-xs text-[var(--text-muted)]">Decrypting master record...</span>
           </div>
         ) : selectedAsset ? (
           <div className="space-y-5">
-            <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
-              <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">
-                Asset Title
-              </span>
-              <h4 className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+            <div className="border-b border-[var(--border-subtle)] pb-4">
+              <span className="text-xs text-[var(--text-muted)]">Asset title</span>
+              <h4 className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">
                 {selectedAsset.title}
               </h4>
-              <div className="flex items-center gap-2 mt-2">
-                <Badge status="default">{selectedAsset.category.replace(/_/g, " ")}</Badge>
+              <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                <Badge status="default">
+                  {CATEGORY_LABELS[selectedAsset.category] ||
+                    selectedAsset.category.replace(/_/g, " ")}
+                </Badge>
                 <Badge status="active" dot>
                   {selectedAsset.status}
                 </Badge>
@@ -434,98 +497,111 @@ const Assets = () => {
             </div>
 
             <div>
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                Public Description
+              <span className="text-xs font-medium text-[var(--text-secondary)]">
+                Public description
               </span>
-              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mt-1 leading-relaxed bg-slate-50 dark:bg-slate-950/60 p-3 rounded-lg border border-slate-200/70 dark:border-slate-800/70">
+              <p className="text-xs sm:text-sm text-[var(--text-primary)] mt-1.5 leading-relaxed bg-[var(--bg-subtle)] p-3.5 rounded-lg border border-[var(--border-subtle)]">
                 {selectedAsset.description || "No public summary provided."}
               </p>
             </div>
 
-            {/* Decrypted Notes */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Decrypted Credentials (In-Memory Only)
+                <span className="text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-[var(--status-success)]" />
+                  Decrypted credentials (in-memory only)
                 </span>
                 {selectedAsset.sensitiveData && (
                   <button
                     type="button"
                     onClick={() => handleCopyNotes(selectedAsset.sensitiveData)}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline cursor-pointer"
                   >
-                    {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                    {copied ? (
+                      <Check className="w-3.5 h-3.5 text-[var(--status-success)]" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
                     <span>{copied ? "Copied" : "Copy to clipboard"}</span>
                   </button>
                 )}
               </div>
 
               {selectedAsset.sensitiveData ? (
-                <div className="p-3.5 bg-slate-900 text-slate-100 dark:bg-slate-950 rounded-lg border border-slate-800">
-                  <pre className="text-xs font-mono text-emerald-400 dark:text-emerald-300 overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                <div className="p-4 bg-[#0B0E11] text-[#EEF2F5] rounded-lg border border-[var(--border-strong)]">
+                  <pre className="text-xs font-mono text-[#64D2C7] overflow-x-auto whitespace-pre-wrap leading-relaxed">
                     {selectedAsset.sensitiveData}
                   </pre>
                 </div>
               ) : (
-                <p className="text-xs text-slate-400 italic">No sensitive text notes recorded.</p>
+                <p className="text-xs text-[var(--text-muted)] italic">
+                  No sensitive text notes recorded.
+                </p>
               )}
             </div>
 
-            {/* Attached File Card */}
             {selectedAsset.fileMetadata ? (
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60">
-                    <FileBox className="w-5 h-5" />
+                  <div className="w-9 h-9 rounded-lg bg-[var(--accent-primary-tint)] text-[var(--accent-primary-ink)] border border-[var(--accent-primary-border)] flex items-center justify-center shrink-0">
+                    <FileBox className="w-4.5 h-4.5" />
                   </div>
                   <div className="min-w-0">
-                    <h5 className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                    <h5 className="text-xs font-semibold text-[var(--text-primary)] truncate">
                       {selectedAsset.fileMetadata.originalName}
                     </h5>
-                    <p className="text-[10px] text-slate-400 mt-0.5">
-                      {(selectedAsset.fileMetadata.size / 1024).toFixed(1)} KB • {selectedAsset.fileMetadata.mimeType}
+                    <p className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5">
+                      {(selectedAsset.fileMetadata.size / 1024).toFixed(1)} KB ·{" "}
+                      {selectedAsset.fileMetadata.mimeType}
                     </p>
                   </div>
                 </div>
 
                 <Button
                   onClick={() =>
-                    handleDownloadFile(selectedAsset._id, selectedAsset.fileMetadata.originalName)
+                    handleDownloadFile(
+                      selectedAsset._id,
+                      selectedAsset.fileMetadata.originalName
+                    )
                   }
                   icon={Download}
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                 >
-                  Download Decrypted
+                  Download decrypted
                 </Button>
               </div>
             ) : null}
 
-            <div className="flex justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end pt-4 border-t border-[var(--border-subtle)]">
               <Button variant="secondary" onClick={() => setIsDetailsOpen(false)}>
                 Close
               </Button>
             </div>
           </div>
-        ) : (
-          <p className="text-xs text-rose-500">Failed to decrypt asset details.</p>
-        )}
+        ) : !detailsError ? (
+          <p className="text-xs text-[var(--status-danger)]">
+            Failed to decrypt asset details.
+          </p>
+        ) : null}
       </Modal>
 
       {/* Delete Confirmation */}
       <ConfirmDialog
         isOpen={!!deleteAssetId}
-        onClose={() => setDeleteAssetId(null)}
+        onClose={() => {
+          setDeleteAssetId(null);
+          setDeleteError(null);
+        }}
         onConfirm={handleDeleteConfirm}
-        title="Permanently Purge Vault Asset?"
-        message="This will securely destroy this record and purge its encrypted document from storage. This action cannot be reversed."
-        confirmText="Purge Asset"
+        title="Permanently purge vault asset?"
+        message="This will permanently destroy this record and remove any encrypted attachment from storage. This action cannot be reversed."
+        confirmText="Purge asset"
         loading={loading}
+        error={deleteError}
       />
     </div>
   );
 };
 
 export default Assets;
-

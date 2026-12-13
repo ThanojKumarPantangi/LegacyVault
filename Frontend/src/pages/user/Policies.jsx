@@ -16,21 +16,18 @@ import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
 import Input from "../../components/common/Input.jsx";
 import Select from "../../components/common/Select.jsx";
 import EmptyState from "../../components/common/EmptyState.jsx";
-import Spinner from "../../components/common/Spinner.jsx";
+import ErrorState from "../../components/common/ErrorState.jsx";
+import AlertBanner from "../../components/common/AlertBanner.jsx";
 import Badge from "../../components/common/Badge.jsx";
+import { CardGridSkeleton } from "../../components/common/Skeleton.jsx";
 import {
   BookOpen,
   Plus,
   Edit3,
   Trash2,
-  Calendar,
-  Shield,
   Users,
   CheckSquare,
   Square,
-  AlertCircle,
-  Clock,
-  ShieldAlert,
 } from "lucide-react";
 
 const Policies = () => {
@@ -39,18 +36,17 @@ const Policies = () => {
   const nominees = useSelector((state) => state.nominees.items) || [];
   const assets = useSelector((state) => state.assets.items) || [];
 
-  // Modal states
   const [isOpen, setIsOpen] = useState(false);
   const [deletePolicyId, setDeletePolicyId] = useState(null);
   const [editingPolicy, setEditingPolicy] = useState(null);
+  const [modalError, setModalError] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
 
-  // Form states
   const [nomineeId, setNomineeId] = useState("");
   const [inactivityDays, setInactivityDays] = useState(30);
   const [ownerResponseDays, setOwnerResponseDays] = useState(3);
   const [nomineeResponseDays, setNomineeResponseDays] = useState(7);
   const [selectedAssets, setSelectedAssets] = useState([]);
-  const [adminApprovalRequired, setAdminApprovalRequired] = useState(true);
   const [formErrors, setFormErrors] = useState({});
 
   const navigate = useNavigate();
@@ -68,8 +64,8 @@ const Policies = () => {
     setOwnerResponseDays(3);
     setNomineeResponseDays(7);
     setSelectedAssets([]);
-    setAdminApprovalRequired(true);
     setFormErrors({});
+    setModalError(null);
     setIsOpen(true);
   };
 
@@ -80,8 +76,8 @@ const Policies = () => {
     setOwnerResponseDays(policy.ownerResponseDays || 3);
     setNomineeResponseDays(policy.nomineeResponseDays || 7);
     setSelectedAssets(policy.assets.map((a) => a._id || a));
-    setAdminApprovalRequired(policy.adminApprovalRequired);
     setFormErrors({});
+    setModalError(null);
     setIsOpen(true);
   };
 
@@ -107,6 +103,7 @@ const Policies = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
+    setModalError(null);
 
     const payload = {
       nomineeId,
@@ -114,7 +111,6 @@ const Policies = () => {
       ownerResponseDays: Number(ownerResponseDays),
       nomineeResponseDays: Number(nomineeResponseDays),
       assets: selectedAssets,
-      adminApprovalRequired,
     };
 
     if (editingPolicy) {
@@ -123,13 +119,19 @@ const Policies = () => {
       );
       if (updatePolicy.fulfilled.match(result)) {
         setIsOpen(false);
+        setModalError(null);
         dispatch(fetchPolicies());
+      } else {
+        setModalError(result.payload || "Failed to update policy.");
       }
     } else {
       const result = await dispatch(createPolicy(payload));
       if (createPolicy.fulfilled.match(result)) {
         setIsOpen(false);
+        setModalError(null);
         dispatch(fetchPolicies());
+      } else {
+        setModalError(result.payload || "Failed to create policy.");
       }
     }
   };
@@ -144,9 +146,12 @@ const Policies = () => {
 
   const handleDeleteConfirm = async () => {
     if (deletePolicyId) {
+      setDeleteError(null);
       const result = await dispatch(deletePolicy(deletePolicyId));
       if (deletePolicy.fulfilled.match(result)) {
         setDeletePolicyId(null);
+      } else {
+        setDeleteError(result.payload || "Failed to revoke policy.");
       }
     }
   };
@@ -157,43 +162,43 @@ const Policies = () => {
   }));
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
-        title="Inheritance Policies"
-        subtitle="Configure automated succession triggers, timeout windows, and assign confidential assets to nominees."
+        title="Inheritance policies"
+        subtitle="Configure automated succession triggers, timeout windows, and map confidential assets to verified nominees."
         action={
           <Button onClick={handleOpenAdd} icon={Plus} size="md" disabled={nominees.length === 0}>
-            New Policy
+            New policy
           </Button>
         }
       />
 
-      {error && (
-        <div className="p-3.5 mb-6 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs rounded-xl flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-          <span>{error}</span>
-        </div>
+      {error && policies.length > 0 && !isOpen && !deletePolicyId && (
+        <AlertBanner tone="error">{error}</AlertBanner>
       )}
 
       {nominees.length === 0 ? (
         <EmptyState
-          title="Appoint a Nominee First"
-          description="Inheritance policies link confidential assets to a specific nominee appointee. You must register at least one trusted nominee before configuring succession rules."
+          title="Appoint a nominee first"
+          description="Inheritance policies link confidential assets to a designated nominee. Register at least one trusted nominee before configuring succession rules."
           icon={Users}
-          actionText="Appoint Nominee"
+          actionText="Appoint nominee"
           onAction={() => navigate("/user/nominees")}
         />
       ) : loading && policies.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 gap-3">
-          <Spinner size="lg" className="text-blue-600 dark:text-blue-400" />
-          <span className="text-xs text-slate-500">Loading inheritance policies...</span>
-        </div>
+        <CardGridSkeleton count={2} cols="lg:grid-cols-2" />
+      ) : error && policies.length === 0 ? (
+        <ErrorState
+          title="Unable to load policies"
+          message={error}
+          onRetry={() => dispatch(fetchPolicies())}
+        />
       ) : policies.length === 0 ? (
         <EmptyState
-          title="No Active Policies Created"
-          description="Create your first policy to map files and credentials to nominees and configure the inactivity delay threshold."
+          title="No active policies created"
+          description="Create your first policy to map credentials and documents to nominees and define inactivity thresholds."
           icon={BookOpen}
-          actionText="Create Succession Policy"
+          actionText="Create succession policy"
           onAction={handleOpenAdd}
         />
       ) : (
@@ -201,105 +206,104 @@ const Policies = () => {
           {policies.map((policy) => {
             const nomineeObj = policy.nomineeId || {};
             return (
-              <div
+              <article
                 key={policy._id}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm transition-all duration-150 flex flex-col justify-between"
+                className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] rounded-xl p-5 sm:p-6 transition-colors duration-150 flex flex-col justify-between"
+                style={{ boxShadow: "var(--shadow-card)" }}
               >
                 <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/50 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                      {policy.triggerType} Trigger
-                    </span>
-                    <div className="flex items-center gap-1">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <Badge status="released">
+                      {policy.triggerType} trigger
+                    </Badge>
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(policy)}
-                        className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
-                        title="Edit Policy"
+                        aria-label={`Edit policy for ${nomineeObj.name || "nominee"}`}
+                        title="Edit policy"
+                        className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDeletePolicyId(policy._id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md transition-colors cursor-pointer"
-                        title="Delete Policy"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeletePolicyId(policy._id);
+                        }}
+                        aria-label={`Delete policy for ${nomineeObj.name || "nominee"}`}
+                        title="Delete policy"
+                        className="p-1.5 text-[var(--text-muted)] hover:text-[var(--status-danger)] hover:bg-[var(--status-danger-tint)] rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
 
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <Users className="w-4 h-4 text-slate-400" />
-                    <span>Nominee: {nomineeObj.name || "Appointed Nominee"}</span>
+                  <h3 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                    <Users className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                    <span className="truncate">{nomineeObj.name || "Appointed nominee"}</span>
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Relationship: {nomineeObj.relationship || "Designated Successor"}
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">
+                    Relationship: {nomineeObj.relationship || "Designated successor"}
                   </p>
 
-                  {/* Trigger Timeline Grid */}
-                  <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50 dark:bg-slate-950/50 p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800/80">
-                    <div className="space-y-0.5">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                        Inactivity
+                  {/* Timing Windows */}
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[var(--bg-subtle)] p-3.5 rounded-lg border border-[var(--border-subtle)]">
+                    <div>
+                      <span className="text-[11px] text-[var(--text-muted)] block">
+                        Inactivity threshold
                       </span>
-                      <strong className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {policy.inactivityDays} Days
+                      <strong className="text-sm font-mono tabular-nums font-semibold text-[var(--text-primary)] mt-0.5 block">
+                        {policy.inactivityDays} days
                       </strong>
                     </div>
 
-                    <div className="space-y-0.5">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                        Owner Grace
+                    <div>
+                      <span className="text-[11px] text-[var(--text-muted)] block">
+                        Owner grace
                       </span>
-                      <strong className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {policy.ownerResponseDays || 3} Days
+                      <strong className="text-sm font-mono tabular-nums font-semibold text-[var(--text-primary)] mt-0.5 block">
+                        {policy.ownerResponseDays || 3} days
                       </strong>
                     </div>
 
-                    <div className="space-y-0.5">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                        Nominee Window
+                    <div>
+                      <span className="text-[11px] text-[var(--text-muted)] block">
+                        Nominee window
                       </span>
-                      <strong className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {policy.nomineeResponseDays || 7} Days
-                      </strong>
-                    </div>
-
-                    <div className="space-y-0.5">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                        Admin Review
-                      </span>
-                      <strong className={`text-xs font-semibold ${policy.adminApprovalRequired ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
-                        {policy.adminApprovalRequired ? "Required" : "Automatic"}
+                      <strong className="text-sm font-mono tabular-nums font-semibold text-[var(--text-primary)] mt-0.5 block">
+                        {policy.nomineeResponseDays || 7} days
                       </strong>
                     </div>
                   </div>
 
                   {/* Assigned Assets */}
                   <div className="mt-4">
-                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2 uppercase tracking-wider">
-                      Assigned Vault Assets ({policy.assets.length})
+                    <p className="text-xs font-medium text-[var(--text-secondary)] mb-2">
+                      Assigned vault assets ({policy.assets.length})
                     </p>
                     <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                       {policy.assets.map((asset) => (
                         <span
                           key={asset._id || asset}
-                          className="text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-md"
+                          className="text-xs font-medium bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] px-2.5 py-1 rounded-md"
                         >
-                          {asset.title || "Unknown Asset"}
+                          {asset.title || "Unknown asset"}
                         </span>
                       ))}
                     </div>
                   </div>
                 </div>
 
-                <div className="border-t border-slate-100 dark:border-slate-800/80 mt-5 pt-3.5 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400">Policy active status</span>
-                  <Badge status="active" dot>{policy.status}</Badge>
+                <div className="border-t border-[var(--border-subtle)] mt-5 pt-3.5 flex items-center justify-between">
+                  <span className="text-xs text-[var(--text-muted)]">Policy status</span>
+                  <Badge status="active" dot>
+                    {policy.status}
+                  </Badge>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
@@ -308,13 +312,17 @@ const Policies = () => {
       {/* Add / Edit Policy Modal */}
       <Modal
         isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        title={editingPolicy ? "Modify Succession Policy" : "Set Up Inheritance Policy"}
+        onClose={() => {
+          setIsOpen(false);
+          setModalError(null);
+        }}
+        title={editingPolicy ? "Modify succession policy" : "Set up inheritance policy"}
         size="lg"
+        error={modalError}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <Select
-            label="Designated Nominee Successor"
+            label="Designated nominee"
             id="nomineeId"
             options={nomineeOptions}
             placeholder="Choose nominee appointee"
@@ -328,7 +336,7 @@ const Policies = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input
-              label="Inactivity Threshold (Days)"
+              label="Inactivity threshold (days)"
               id="inactivityDays"
               type="number"
               min="1"
@@ -336,12 +344,12 @@ const Policies = () => {
               value={inactivityDays}
               onChange={(e) => setInactivityDays(e.target.value)}
               error={formErrors.inactivityDays}
-              helperText="Days of account silence before verification triggers"
+              helperText="Silence before checks start"
               required
             />
 
             <Input
-              label="Owner Grace Period (Days)"
+              label="Owner grace (days)"
               id="ownerResponseDays"
               type="number"
               min="1"
@@ -349,12 +357,12 @@ const Policies = () => {
               value={ownerResponseDays}
               onChange={(e) => setOwnerResponseDays(e.target.value)}
               error={formErrors.ownerResponseDays}
-              helperText="Window for you to confirm you are active"
+              helperText="Your confirmation window"
               required
             />
 
             <Input
-              label="Nominee Window (Days)"
+              label="Nominee window (days)"
               id="nomineeResponseDays"
               type="number"
               min="1"
@@ -362,87 +370,74 @@ const Policies = () => {
               value={nomineeResponseDays}
               onChange={(e) => setNomineeResponseDays(e.target.value)}
               error={formErrors.nomineeResponseDays}
-              helperText="Window for nominee to respond"
+              helperText="Nominee response window"
               required
             />
           </div>
 
-          {/* Asset Selection checklist */}
+          {/* Accessible Asset Selection Checklist */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center justify-between">
-              <span>Assign Vault Assets to this Policy</span>
-              <span className="text-[11px] font-mono text-slate-500">
+            <div className="text-xs font-medium text-[var(--text-secondary)] flex items-center justify-between">
+              <span>Assign vault assets to this policy</span>
+              <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
                 {selectedAssets.length} of {assets.length} selected
               </span>
-            </label>
+            </div>
 
             {assets.length === 0 ? (
-              <p className="text-xs text-slate-500 italic p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+              <p className="text-xs text-[var(--text-muted)] italic p-3 bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg">
                 No vault assets deposited yet. Deposit assets first before assigning.
               </p>
             ) : (
-              <div className="max-h-48 overflow-y-auto border border-slate-300 dark:border-slate-750 bg-white dark:bg-slate-900 rounded-lg p-2 space-y-1">
+              <div
+                role="group"
+                aria-label="Vault assets"
+                className="max-h-48 overflow-y-auto border border-[var(--border-strong)] bg-[var(--bg-surface)] rounded-lg p-1.5 space-y-1"
+              >
                 {assets.map((asset) => {
                   const isChecked = selectedAssets.includes(asset._id);
                   return (
-                    <div
+                    <button
                       key={asset._id}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isChecked}
                       onClick={() => handleAssetToggle(asset._id)}
-                      className={`flex items-center justify-between p-2 rounded-md cursor-pointer text-xs select-none transition-colors ${
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-md cursor-pointer text-xs text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
                         isChecked
-                          ? "bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 font-medium"
-                          : "hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                          ? "bg-[var(--accent-primary-tint)] text-[var(--text-primary)] font-medium"
+                          : "hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 truncate">
+                      <div className="flex items-center gap-2.5 truncate min-w-0">
                         {isChecked ? (
-                          <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <CheckSquare className="w-4 h-4 text-[var(--accent-primary-ink)] shrink-0" />
                         ) : (
-                          <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                          <Square className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                         )}
                         <span className="truncate">{asset.title}</span>
                       </div>
-                      <span className="text-[10px] text-slate-400 uppercase font-mono ml-2 shrink-0">
+                      <span className="text-[11px] text-[var(--text-muted)] font-mono ml-2 shrink-0">
                         {asset.category.replace(/_/g, " ")}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
             )}
             {formErrors.assets && (
-              <span className="text-xs text-rose-600 dark:text-rose-400 font-medium">{formErrors.assets}</span>
+              <span className="text-xs text-[var(--status-danger)] font-medium">
+                {formErrors.assets}
+              </span>
             )}
           </div>
 
-          {/* Admin Approval Checkbox */}
-          <div
-            onClick={() => setAdminApprovalRequired(!adminApprovalRequired)}
-            className="flex items-start gap-3 p-3.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg cursor-pointer select-none hover:bg-slate-100/60 dark:hover:bg-slate-900 transition-colors"
-          >
-            <div className="mt-0.5">
-              {adminApprovalRequired ? (
-                <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              ) : (
-                <Square className="w-4 h-4 text-slate-400" />
-              )}
-            </div>
-            <div>
-              <h5 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Require Independent Admin Verification Review
-              </h5>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Recommended. Once inactivity is reached, an administrator must manually review and validate the case before releasing decrypted credentials.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[var(--border-subtle)]">
             <Button variant="secondary" onClick={() => setIsOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={loading}>
-              {editingPolicy ? "Update Policy" : "Activate Policy"}
+              {editingPolicy ? "Update policy" : "Activate policy"}
             </Button>
           </div>
         </form>
@@ -451,16 +446,19 @@ const Policies = () => {
       {/* Delete Confirmation */}
       <ConfirmDialog
         isOpen={!!deletePolicyId}
-        onClose={() => setDeletePolicyId(null)}
+        onClose={() => {
+          setDeletePolicyId(null);
+          setDeleteError(null);
+        }}
         onConfirm={handleDeleteConfirm}
-        title="Revoke Succession Policy?"
-        message="This will delete this policy configuration. Nominees will no longer be eligible to claim access to these assets on inactivity."
-        confirmText="Revoke Policy"
+        title="Revoke succession policy?"
+        message="This deletes the policy configuration. Nominees will no longer be eligible to claim access to these assets on inactivity."
+        confirmText="Revoke policy"
         loading={loading}
+        error={deleteError}
       />
     </div>
   );
 };
 
 export default Policies;
-
