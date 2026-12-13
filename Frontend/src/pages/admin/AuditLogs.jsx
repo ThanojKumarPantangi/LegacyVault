@@ -2,14 +2,15 @@ import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchAuditLogs } from "../../features/admin/adminSlice.js";
 import PageHeader from "../../components/common/PageHeader.jsx";
-import Spinner from "../../components/common/Spinner.jsx";
 import EmptyState from "../../components/common/EmptyState.jsx";
+import ErrorState from "../../components/common/ErrorState.jsx";
 import Badge from "../../components/common/Badge.jsx";
-import { Shield, User, Activity, Globe, Calendar, FileText } from "lucide-react";
+import { TableSkeleton } from "../../components/common/Skeleton.jsx";
+import { Shield, User, Globe, Calendar, FileText } from "lucide-react";
 
 const AuditLogs = () => {
   const dispatch = useDispatch();
-  const { auditLogs, loading } = useSelector((state) => state.admin);
+  const { auditLogs = [], loading, error } = useSelector((state) => state.admin);
 
   useEffect(() => {
     dispatch(fetchAuditLogs());
@@ -17,7 +18,8 @@ const AuditLogs = () => {
 
   const getActionBadgeStatus = (action) => {
     if (action.includes("CREATED") || action.includes("ADDED")) return "active";
-    if (action.includes("DELETED") || action.includes("REMOVED") || action.includes("REJECTED")) return "failed";
+    if (action.includes("DELETED") || action.includes("REMOVED") || action.includes("REJECTED"))
+      return "failed";
     if (action.includes("APPROVED") || action.includes("RELEASED")) return "approved";
     if (action.includes("REQUESTED") || action.includes("STARTED")) return "admin_review";
     return "default";
@@ -26,101 +28,131 @@ const AuditLogs = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Security Audit Logs"
-        subtitle="Immutable security event logging tracking all authentication attempts, asset cryptographic actions, and authorization changes."
+        title="Security audit logs"
+        subtitle="Event ledger recording authentication attempts, cryptographic asset actions, and succession decisions."
       />
 
       {loading && auditLogs.length === 0 ? (
-        <div className="flex justify-center py-16">
-          <Spinner size="lg" className="text-emerald-600 dark:text-emerald-500" />
-        </div>
+        <TableSkeleton rows={6} />
+      ) : error && auditLogs.length === 0 ? (
+        <ErrorState
+          title="Unable to load audit logs"
+          message={error}
+          onRetry={() => dispatch(fetchAuditLogs())}
+        />
       ) : auditLogs.length === 0 ? (
         <EmptyState
-          title="No Audit Records"
-          description="Security logs will be automatically generated as cryptographic actions and authorization decisions occur."
+          title="No audit records"
+          description="Security events are recorded automatically as authentication and vault operations occur."
           icon={FileText}
         />
       ) : (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden transition-colors duration-200">
-          <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              Event Ledger
-            </h3>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-              {auditLogs.length} {auditLogs.length === 1 ? "Event" : "Events"}
+        <div
+          className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl overflow-hidden"
+          style={{ boxShadow: "var(--shadow-card)" }}
+        >
+          <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-4">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)] inline-flex items-center gap-2">
+              <Shield className="w-4 h-4 text-[var(--accent-seal)]" />
+              <span>Event ledger</span>
+            </h2>
+            <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+              {auditLogs.length} {auditLogs.length === 1 ? "event" : "events"}
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Cards */}
+          <div className="divide-y divide-[var(--border-subtle)] md:hidden">
+            {auditLogs.map((log) => (
+              <div key={log._id} className="p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge status={getActionBadgeStatus(log.action)} dot>
+                    {log.action.replace(/_/g, " ")}
+                  </Badge>
+                  <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                    {new Date(log.timestamp).toLocaleString()}
+                  </span>
+                </div>
+                <div className="text-xs text-[var(--text-secondary)] space-y-1">
+                  <p>
+                    Actor:{" "}
+                    <strong className="text-[var(--text-primary)] font-medium">
+                      {log.actorId ? `${log.actorId.name} (${log.actorId.email})` : "System engine"}
+                    </strong>
+                  </p>
+                  <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                    {log.resourceType} · {log.resourceId || "N/A"} · {log.ipAddress || "127.0.0.1"}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  <th className="px-6 py-3.5">Security Event</th>
-                  <th className="px-6 py-3.5">Actor</th>
-                  <th className="px-6 py-3.5">Target Resource</th>
-                  <th className="px-6 py-3.5">Origin / Client</th>
-                  <th className="px-6 py-3.5 text-right">Timestamp</th>
+                <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-secondary)]">
+                  <th className="px-6 py-3">Security event</th>
+                  <th className="px-6 py-3">Actor</th>
+                  <th className="px-6 py-3">Target resource</th>
+                  <th className="px-6 py-3">Origin / client</th>
+                  <th className="px-6 py-3 text-right">Timestamp</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                 {auditLogs.map((log) => (
                   <tr
                     key={log._id}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-850/40 transition-colors duration-150"
+                    className="hover:bg-[var(--bg-subtle)]/50 transition-colors"
                   >
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2">
-                        <Activity className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <Badge status={getActionBadgeStatus(log.action)}>
-                          {log.action.replace(/_/g, " ")}
-                        </Badge>
-                      </div>
+                    <td className="px-6 py-3.5">
+                      <Badge status={getActionBadgeStatus(log.action)} dot>
+                        {log.action.replace(/_/g, " ")}
+                      </Badge>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-3.5">
                       {log.actorId ? (
                         <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                          <div className="w-7 h-7 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] shrink-0">
                             <User className="w-3.5 h-3.5" />
                           </div>
-                          <div>
-                            <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[var(--text-primary)] text-xs truncate">
                               {log.actorId.name}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {log.actorId.email} • <span className="font-semibold uppercase">{log.actorId.role}</span>
+                            <div className="text-[11px] text-[var(--text-muted)] truncate">
+                              {log.actorId.email} · {log.actorId.role}
                             </div>
                           </div>
                         </div>
                       ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                          SYSTEM ENGINE
-                        </span>
+                        <Badge status="default">System engine</Badge>
                       )}
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 text-xs">
+                    <td className="px-6 py-3.5">
+                      <div className="font-medium text-[var(--text-primary)] text-xs">
                         {log.resourceType}
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate max-w-[150px]">
+                      <div className="text-[11px] text-[var(--text-muted)] font-mono mt-0.5 truncate max-w-[150px]">
                         {log.resourceId || "N/A"}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-                        <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                        <Globe className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
                         <span className="font-mono">{log.ipAddress || "127.0.0.1"}</span>
                       </div>
                       <div
-                        className="text-[10px] text-slate-400 dark:text-slate-500 truncate max-w-[160px] mt-0.5"
+                        className="text-[11px] text-[var(--text-muted)] truncate max-w-[170px] mt-0.5"
                         title={log.userAgent}
                       >
-                        {log.userAgent || "Unknown Client"}
+                        {log.userAgent || "Unknown client"}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-right text-xs text-slate-500 dark:text-slate-400 font-mono">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                    <td className="px-6 py-3.5 text-right text-xs text-[var(--text-muted)] font-mono tabular-nums">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <Calendar className="w-3.5 h-3.5" />
                         <span>{new Date(log.timestamp).toLocaleString()}</span>
                       </div>
                     </td>

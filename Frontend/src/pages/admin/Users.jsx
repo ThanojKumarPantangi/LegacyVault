@@ -2,13 +2,15 @@ import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchUsers } from "../../features/admin/adminSlice.js";
 import PageHeader from "../../components/common/PageHeader.jsx";
-import Spinner from "../../components/common/Spinner.jsx";
 import Badge from "../../components/common/Badge.jsx";
-import { Users as UsersIcon, Mail, Shield, Calendar, Clock, Activity } from "lucide-react";
+import EmptyState from "../../components/common/EmptyState.jsx";
+import ErrorState from "../../components/common/ErrorState.jsx";
+import { TableSkeleton } from "../../components/common/Skeleton.jsx";
+import { Users as UsersIcon, Mail, Calendar, Activity } from "lucide-react";
 
 const Users = () => {
   const dispatch = useDispatch();
-  const { users, loading } = useSelector((state) => state.admin);
+  const { users = [], loading, error } = useSelector((state) => state.admin);
 
   useEffect(() => {
     dispatch(fetchUsers());
@@ -27,81 +29,120 @@ const Users = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="User Access Directory"
-        subtitle="Oversight of registered digital vault owners, designated nominees, and administrative security accounts."
+        title="User access directory"
+        subtitle="Oversight of registered vault owners, nominees, and administrative accounts."
       />
 
       {loading && users.length === 0 ? (
-        <div className="flex justify-center py-16">
-          <Spinner size="lg" className="text-emerald-600 dark:text-emerald-500" />
-        </div>
+        <TableSkeleton rows={5} />
+      ) : error && users.length === 0 ? (
+        <ErrorState
+          title="Unable to load user directory"
+          message={error}
+          onRetry={() => dispatch(fetchUsers())}
+        />
+      ) : users.length === 0 ? (
+        <EmptyState
+          title="No registered users"
+          description="Registered vault owner and administrator accounts will appear here."
+          icon={UsersIcon}
+        />
       ) : (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden transition-colors duration-200">
-          <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <UsersIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              Registered Accounts
-            </h3>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-              {users.length} {users.length === 1 ? "User" : "Users"}
+        <div
+          className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl overflow-hidden"
+          style={{ boxShadow: "var(--shadow-card)" }}
+        >
+          <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-4">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)] inline-flex items-center gap-2">
+              <UsersIcon className="w-4 h-4 text-[var(--accent-seal)]" />
+              <span>Registered accounts</span>
+            </h2>
+            <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+              {users.length} {users.length === 1 ? "user" : "users"}
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Stacked List */}
+          <div className="divide-y divide-[var(--border-subtle)] md:hidden">
+            {users.map((u) => (
+              <div key={u._id} className="p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-semibold text-[var(--text-primary)] shrink-0">
+                      {getInitials(u.name)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                        {u.name}
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] truncate">{u.email}</p>
+                    </div>
+                  </div>
+                  <Badge status={u.role === "ADMIN" ? "seal" : "released"}>{u.role}</Badge>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] font-mono tabular-nums">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5 text-[var(--status-success)]" />
+                    {u.lastActiveAt ? new Date(u.lastActiveAt).toLocaleString() : "Never"}
+                  </span>
+                  <span>Created {new Date(u.createdAt).toLocaleDateString()}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  <th className="px-6 py-3.5">User Identity</th>
-                  <th className="px-6 py-3.5">Email Address</th>
-                  <th className="px-6 py-3.5">Role</th>
-                  <th className="px-6 py-3.5">Last Pulse Recorded</th>
-                  <th className="px-6 py-3.5 text-right">Created Date</th>
+                <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-secondary)]">
+                  <th className="px-6 py-3">User identity</th>
+                  <th className="px-6 py-3">Email address</th>
+                  <th className="px-6 py-3">Role</th>
+                  <th className="px-6 py-3">Last pulse recorded</th>
+                  <th className="px-6 py-3 text-right">Created date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
                 {users.map((u) => (
                   <tr
                     key={u._id}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-850/40 transition-colors duration-150"
+                    className="hover:bg-[var(--bg-subtle)]/50 transition-colors"
                   >
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-750 flex items-center justify-center text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-semibold text-[var(--text-primary)] shrink-0">
                           {getInitials(u.name)}
                         </div>
-                        <span className="font-bold text-slate-900 dark:text-slate-100">{u.name}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-                        <Mail className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="font-medium">{u.email}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span
-                        className={`inline-flex items-center text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${
-                          u.role === "ADMIN"
-                            ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                            : u.role === "NOMINEE"
-                            ? "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800"
-                            : "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
-                        }`}
-                      >
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-xs font-mono text-slate-600 dark:text-slate-400">
-                      <div className="flex items-center gap-1.5">
-                        <Activity className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>
-                          {u.lastActiveAt ? new Date(u.lastActiveAt).toLocaleString() : "Never"}
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {u.name}
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                        <Mail className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                        <span>{u.email}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <Badge status={u.role === "ADMIN" ? "seal" : "released"}>
+                        {u.role}
+                      </Badge>
+                    </td>
+                    <td className="px-6 py-3.5 text-xs font-mono tabular-nums text-[var(--text-secondary)]">
+                      <div className="flex items-center gap-1.5">
+                        <Activity className="w-3.5 h-3.5 text-[var(--status-success)] shrink-0" />
+                        <span>
+                          {u.lastActiveAt
+                            ? new Date(u.lastActiveAt).toLocaleString()
+                            : "Never"}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5 text-xs text-[var(--text-muted)] font-mono tabular-nums text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <Calendar className="w-3.5 h-3.5" />
                         <span>{new Date(u.createdAt).toLocaleDateString()}</span>
                       </div>
                     </td>

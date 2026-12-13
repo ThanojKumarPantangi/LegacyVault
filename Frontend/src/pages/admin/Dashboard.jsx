@@ -5,14 +5,24 @@ import PageHeader from "../../components/common/PageHeader.jsx";
 import Button from "../../components/common/Button.jsx";
 import Input from "../../components/common/Input.jsx";
 import Select from "../../components/common/Select.jsx";
-import Spinner from "../../components/common/Spinner.jsx";
-import { ShieldCheck, Users, FolderLock, BookOpen, AlertTriangle, Play, HelpCircle, CheckCircle2, Clock, Sparkles } from "lucide-react";
+import AlertBanner from "../../components/common/AlertBanner.jsx";
+import ErrorState from "../../components/common/ErrorState.jsx";
+import { SkeletonBlock } from "../../components/common/Skeleton.jsx";
+import {
+  ShieldCheck,
+  Users,
+  FolderLock,
+  BookOpen,
+  AlertTriangle,
+  Play,
+  Link2,
+  Clock,
+} from "lucide-react";
 
 const Dashboard = () => {
   const dispatch = useDispatch();
   const { stats, loading, error } = useSelector((state) => state.admin);
 
-  // Simulation form states
   const [email, setEmail] = useState("");
   const [inactivityDays, setInactivityDays] = useState(1);
   const [simLoading, setSimLoading] = useState(false);
@@ -30,7 +40,7 @@ const Dashboard = () => {
     setSimError("");
 
     if (!email) {
-      setSimError("User email is required");
+      setSimError("User email is required.");
       return;
     }
 
@@ -48,7 +58,7 @@ const Dashboard = () => {
 
     if (simulateInactivity.fulfilled.match(result)) {
       setSimMessage(
-        result.payload.message || "Simulation stage executed successfully!"
+        result.payload.message || "Simulation stage executed successfully."
       );
       dispatch(fetchAdminStats());
     } else {
@@ -58,141 +68,124 @@ const Dashboard = () => {
 
   const statCards = stats
     ? [
-        {
-          name: "Registered Users",
-          value: stats.usersCount,
-          icon: Users,
-          color: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-900/50",
-        },
-        {
-          name: "Deposited Assets",
-          value: stats.assetsCount,
-          icon: FolderLock,
-          color: "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-900/50",
-        },
-        {
-          name: "Nominee Links",
-          value: stats.nomineesCount,
-          icon: HelpCircle,
-          color: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-900/50",
-        },
-        {
-          name: "Inheritance Policies",
-          value: stats.policiesCount,
-          icon: BookOpen,
-          color: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/50",
-        },
-        {
-          name: "Pending Claims",
-          value: stats.pendingRequestsCount,
-          icon: AlertTriangle,
-          color: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/50",
-        },
-        {
-          name: "Verification Cases",
-          value: stats.verificationCasesCount,
-          icon: ShieldCheck,
-          color: "text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-900/50",
-        },
+        { name: "Registered users", value: stats.usersCount, icon: Users },
+        { name: "Deposited assets", value: stats.assetsCount, icon: FolderLock },
+        { name: "Nominee links", value: stats.nomineesCount, icon: Link2 },
+        { name: "Inheritance policies", value: stats.policiesCount, icon: BookOpen },
+        { name: "Pending claims", value: stats.pendingRequestsCount, icon: AlertTriangle },
+        { name: "Verification cases", value: stats.verificationCasesCount, icon: ShieldCheck },
       ]
     : [];
 
   const simulationOptions = [
-    { value: "OWNER_INACTIVITY", label: "Stage 1: Owner Inactivity Exceeded" },
-    { value: "OWNER_RESPONSE_TIMEOUT", label: "Stage 2: Owner Response Deadline Elapsed" },
-    { value: "NOMINEE_RESPONSE_TIMEOUT", label: "Stage 3: Nominee Confirmation Elapsed" },
+    { value: "OWNER_INACTIVITY", label: "Stage 1: Owner inactivity exceeded" },
+    { value: "OWNER_RESPONSE_TIMEOUT", label: "Stage 2: Owner response deadline elapsed" },
+    { value: "NOMINEE_RESPONSE_TIMEOUT", label: "Stage 3: Nominee confirmation elapsed" },
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <PageHeader
-        title="Admin Control Center"
-        subtitle="Real-time security telemetry, user access oversight, verification claims, and workflow test simulation."
+        title="Admin control center"
+        subtitle="Platform telemetry, succession oversight, and controlled inactivity workflow simulation."
       />
 
       {loading && !stats ? (
-        <div className="flex justify-center py-16">
-          <Spinner size="lg" className="text-emerald-600 dark:text-emerald-500" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-5 space-y-3"
+            >
+              <SkeletonBlock className="h-3.5 w-28" />
+              <SkeletonBlock className="h-8 w-16" />
+            </div>
+          ))}
         </div>
+      ) : error && !stats ? (
+        <ErrorState
+          title="Unable to load platform telemetry"
+          message={error}
+          onRetry={() => dispatch(fetchAdminStats())}
+        />
       ) : (
         <>
-          {/* Stats Grid */}
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Telemetry Matrix */}
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl overflow-hidden divide-y sm:divide-y-0 sm:gap-px sm:bg-[var(--border-subtle)]"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
             {statCards.map((card) => {
               const Icon = card.icon;
               return (
                 <div
                   key={card.name}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex items-center justify-between shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-colors duration-200"
+                  className="bg-[var(--bg-surface)] p-5 flex items-start justify-between gap-4"
                 >
                   <div>
-                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    <p className="text-xs font-medium text-[var(--text-secondary)]">
                       {card.name}
                     </p>
-                    <p className="text-3xl font-extrabold text-slate-900 dark:text-slate-100 mt-2 font-mono">
+                    <p className="text-3xl font-semibold text-[var(--text-primary)] mt-1.5 font-mono tabular-nums">
                       {card.value}
                     </p>
                   </div>
-                  <div className={`p-3.5 rounded-xl border ${card.color}`}>
-                    <Icon className="w-5 h-5" />
-                  </div>
+                  <Icon className="w-4.5 h-4.5 text-[var(--accent-seal)] shrink-0 mt-0.5" />
                 </div>
               );
             })}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Inactivity Simulation form */}
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-7 shadow-xs transition-colors duration-200">
-              <div className="flex items-center gap-3 mb-5 pb-5 border-b border-slate-100 dark:border-slate-800">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                  <Play className="w-5 h-5" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Simulator Form */}
+            <section
+              className="lg:col-span-7 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6"
+              style={{ boxShadow: "var(--shadow-card)" }}
+            >
+              <div className="flex items-center gap-3 pb-4 mb-5 border-b border-[var(--border-subtle)]">
+                <div className="w-9 h-9 rounded-lg bg-[var(--accent-seal-tint)] border border-[var(--accent-seal-border)] text-[var(--accent-seal)] flex items-center justify-center shrink-0">
+                  <Play className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                    Inheritance Workflow Simulator
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Test automated time-delay verification stages in a controlled environment.
+                  <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                    Inheritance workflow simulator
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                    Advance time-delay verification stages in a controlled environment.
                   </p>
                 </div>
               </div>
 
               {simMessage && (
-                <div className="p-3.5 mb-5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-xs font-semibold rounded-xl flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{simMessage}</span>
-                </div>
+                <AlertBanner tone="success" className="mb-4">
+                  {simMessage}
+                </AlertBanner>
               )}
 
               {simError && (
-                <div className="p-3.5 mb-5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 text-xs font-semibold rounded-xl flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{simError}</span>
-                </div>
+                <AlertBanner tone="error" className="mb-4">
+                  {simError}
+                </AlertBanner>
               )}
 
               <form onSubmit={handleSimulate} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {/* Simulation Stage */}
-                  <div className="sm:col-span-3">
-                    <Select
-                      label="Workflow Simulation Stage"
-                      id="simulationStage"
-                      value={simulationStage}
-                      onChange={(e) => setSimulationStage(e.target.value)}
-                      options={simulationOptions}
-                      required
-                    />
-                  </div>
+                <Select
+                  label="Workflow simulation stage"
+                  id="simulationStage"
+                  value={simulationStage}
+                  onChange={(e) => setSimulationStage(e.target.value)}
+                  options={simulationOptions}
+                  placeholder=""
+                  required
+                />
 
-                  {/* Email */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="sm:col-span-2">
                     <Input
                       label={
                         simulationStage === "NOMINEE_RESPONSE_TIMEOUT"
-                          ? "Nominee Target Email Address"
-                          : "Asset Owner Email Address"
+                          ? "Nominee target email"
+                          : "Asset owner email"
                       }
                       id="simEmail"
                       type="email"
@@ -207,13 +200,12 @@ const Dashboard = () => {
                     />
                   </div>
 
-                  {/* Days */}
                   <div>
                     <Input
                       label={
                         simulationStage === "OWNER_INACTIVITY"
-                          ? "Elapsed Inactivity (Days)"
-                          : "Timeout Offset (Days)"
+                          ? "Elapsed inactivity (days)"
+                          : "Timeout offset (days)"
                       }
                       id="simDays"
                       type="number"
@@ -226,7 +218,7 @@ const Dashboard = () => {
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-3">
+                <div className="flex justify-end pt-2">
                   <Button
                     type="submit"
                     loading={simLoading}
@@ -234,38 +226,65 @@ const Dashboard = () => {
                     icon={Play}
                     className="w-full sm:w-auto"
                   >
-                    Simulate Workflow Stage
+                    Simulate stage
                   </Button>
                 </div>
               </form>
-            </div>
+            </section>
 
-            {/* Verification Rules Guide */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-7 shadow-xs transition-colors duration-200 flex flex-col justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-4">
-                  <Clock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  Stage Progression Mechanics
-                </h3>
+            {/* Stage Reference */}
+            <aside
+              className="lg:col-span-5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6 space-y-4"
+              style={{ boxShadow: "var(--shadow-card)" }}
+            >
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[var(--accent-seal)] shrink-0" />
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Stage progression mechanics
+                </h2>
+              </div>
 
-                <div className="space-y-3.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-850/50 border border-slate-150 dark:border-slate-800">
-                    <strong className="text-slate-900 dark:text-slate-200 block mb-0.5">Stage 1: Owner Inactivity</strong>
-                    Adjusts owner's <code className="text-xs font-mono text-blue-600 dark:text-blue-400">lastActiveAt</code> into the past, triggering initial verification warnings.
-                  </div>
+              <div className="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-lg overflow-hidden text-xs">
+                <div className="p-3.5 bg-[var(--bg-subtle)]/50 space-y-1">
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    Stage 1: Owner inactivity
+                  </p>
+                  <p className="text-[var(--text-secondary)] leading-relaxed">
+                    Backdates the owner&apos;s{" "}
+                    <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--accent-primary-ink)]">
+                      lastActiveAt
+                    </code>{" "}
+                    timestamp to trigger initial owner verification outreach.
+                  </p>
+                </div>
 
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-850/50 border border-slate-150 dark:border-slate-800">
-                    <strong className="text-slate-900 dark:text-slate-200 block mb-0.5">Stage 2: Owner Timeout</strong>
-                    Expires <code className="text-xs font-mono text-amber-600 dark:text-amber-400">ownerResponseDeadline</code>, commencing nominee identity verification phase.
-                  </div>
+                <div className="p-3.5 bg-[var(--bg-subtle)]/50 space-y-1">
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    Stage 2: Owner timeout
+                  </p>
+                  <p className="text-[var(--text-secondary)] leading-relaxed">
+                    Expires{" "}
+                    <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--status-warning)]">
+                      ownerResponseDeadline
+                    </code>{" "}
+                    to initiate nominee identity verification.
+                  </p>
+                </div>
 
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-850/50 border border-slate-150 dark:border-slate-800">
-                    <strong className="text-slate-900 dark:text-slate-200 block mb-0.5">Stage 3: Nominee Timeout</strong>
-                    Expires <code className="text-xs font-mono text-emerald-600 dark:text-emerald-400">nomineeResponseDeadline</code>, authorizing automated asset release.
-                  </div>
+                <div className="p-3.5 bg-[var(--bg-subtle)]/50 space-y-1">
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    Stage 3: Nominee timeout
+                  </p>
+                  <p className="text-[var(--text-secondary)] leading-relaxed">
+                    Expires{" "}
+                    <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--status-success)]">
+                      nomineeResponseDeadline
+                    </code>{" "}
+                    to authorize automated asset release.
+                  </p>
                 </div>
               </div>
-            </div>
+            </aside>
           </div>
         </>
       )}
