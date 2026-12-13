@@ -49,6 +49,18 @@ export const deleteNominee = createAsyncThunk(
   }
 );
 
+export const resendNomineeVerification = createAsyncThunk(
+  "nominees/resendNomineeVerification",
+  async (nomineeId, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.post(`/nominees/${nomineeId}/resend-verification`);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.message);
+    }
+  }
+);
+
 const initialState = {
   items: [],
   loading: false,
@@ -108,6 +120,22 @@ const nomineeSlice = createSlice({
         state.items = state.items.filter((item) => item._id !== action.payload);
       })
       .addCase(deleteNominee.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+      .addCase(resendNomineeVerification.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(resendNomineeVerification.fulfilled, (state, action) => {
+        state.loading = false;
+        if (action.payload?._id) {
+          state.items = state.items.map((item) =>
+            item._id === action.payload._id ? action.payload : item
+          );
+        }
+      })
+      .addCase(resendNomineeVerification.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       });

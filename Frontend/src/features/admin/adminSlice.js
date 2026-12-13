@@ -38,8 +38,6 @@ export const fetchAccessRequests = createAsyncThunk(
   }
 );
 
-// Manual review and approval thunks have been removed as this is now automated.
-
 export const fetchAuditLogs = createAsyncThunk(
   "admin/fetchAuditLogs",
   async (_, { rejectWithValue }) => {
@@ -133,7 +131,6 @@ const adminSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
-      // Legacy approve/reject reducers have been removed.
       // Fetch Audit Logs
       .addCase(fetchAuditLogs.pending, (state) => {
         state.loading = true;
