@@ -2,6 +2,9 @@
 node_modules/
 **/node_modules/
 
+.agents
+skills-lock.json
+
 # Production / Build outputs
 dist/
 dist-ssr/
