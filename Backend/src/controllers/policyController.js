@@ -1,9 +1,10 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import * as policyService from "../services/policyService.js";
 import { logAuditEvent } from "../services/auditService.js";
+import { serializePolicy } from "../utils/serializers.js";
 
 export const createPolicy = asyncHandler(async (req, res) => {
-  const { nomineeId, inactivityDays, ownerResponseDays, nomineeResponseDays, assets, adminApprovalRequired } = req.body;
+  const { nomineeId, inactivityDays, ownerResponseDays, nomineeResponseDays, assets } = req.body;
 
   if (!nomineeId || !inactivityDays) {
     const err = new Error("NomineeId and inactivityDays are required");
@@ -17,7 +18,6 @@ export const createPolicy = asyncHandler(async (req, res) => {
     ownerResponseDays: ownerResponseDays ? Number(ownerResponseDays) : undefined,
     nomineeResponseDays: nomineeResponseDays ? Number(nomineeResponseDays) : undefined,
     assets,
-    adminApprovalRequired,
   });
 
   await logAuditEvent({
@@ -32,7 +32,7 @@ export const createPolicy = asyncHandler(async (req, res) => {
   res.status(201).json({
     success: true,
     message: "Inheritance policy created successfully",
-    data: policy,
+    data: serializePolicy(policy),
   });
 });
 
@@ -40,12 +40,12 @@ export const getPolicies = asyncHandler(async (req, res) => {
   const policies = await policyService.getPolicies(req.user._id);
   res.status(200).json({
     success: true,
-    data: policies,
+    data: policies.map(serializePolicy),
   });
 });
 
 export const updatePolicy = asyncHandler(async (req, res) => {
-  const { nomineeId, inactivityDays, ownerResponseDays, nomineeResponseDays, assets, adminApprovalRequired, status } = req.body;
+  const { nomineeId, inactivityDays, ownerResponseDays, nomineeResponseDays, assets, status } = req.body;
 
   const policy = await policyService.updatePolicy(req.user._id, req.params.id, {
     nomineeId,
@@ -53,7 +53,6 @@ export const updatePolicy = asyncHandler(async (req, res) => {
     ownerResponseDays: ownerResponseDays ? Number(ownerResponseDays) : undefined,
     nomineeResponseDays: nomineeResponseDays ? Number(nomineeResponseDays) : undefined,
     assets,
-    adminApprovalRequired,
     status,
   });
 
@@ -69,7 +68,7 @@ export const updatePolicy = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: "Inheritance policy updated successfully",
-    data: policy,
+    data: serializePolicy(policy),
   });
 });
 

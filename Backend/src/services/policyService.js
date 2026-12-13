@@ -33,7 +33,7 @@ const validatePolicyRelations = async (ownerId, nomineeId, assets) => {
 /**
  * Creates an inheritance policy.
  */
-export const createPolicy = async (ownerId, { nomineeId, inactivityDays, ownerResponseDays, nomineeResponseDays, assets, adminApprovalRequired }) => {
+export const createPolicy = async (ownerId, { nomineeId, inactivityDays, ownerResponseDays, nomineeResponseDays, assets }) => {
   await validatePolicyRelations(ownerId, nomineeId, assets);
 
   // Check if a policy for this nominee already exists
@@ -56,7 +56,6 @@ export const createPolicy = async (ownerId, { nomineeId, inactivityDays, ownerRe
     ownerResponseDays: finalOwnerResponseDays,
     nomineeResponseDays: finalNomineeResponseDays,
     assets: assets || [],
-    adminApprovalRequired: adminApprovalRequired !== false,
     triggerType: "INACTIVITY",
     status: "ACTIVE",
   });
@@ -78,7 +77,7 @@ export const getPolicies = async (ownerId) => {
 export const updatePolicy = async (
   ownerId,
   policyId,
-  { nomineeId, inactivityDays, ownerResponseDays, nomineeResponseDays, assets, adminApprovalRequired, status }
+  { nomineeId, inactivityDays, ownerResponseDays, nomineeResponseDays, assets, status }
 ) => {
   const policy = await Policy.findOne({ _id: policyId, ownerId });
   if (!policy) {
@@ -95,7 +94,6 @@ export const updatePolicy = async (
   if (ownerResponseDays !== undefined) policy.ownerResponseDays = Number(ownerResponseDays) >= 1 ? Number(ownerResponseDays) : 3;
   if (nomineeResponseDays !== undefined) policy.nomineeResponseDays = Number(nomineeResponseDays) >= 1 ? Number(nomineeResponseDays) : 7;
   if (assets) policy.assets = assets;
-  if (adminApprovalRequired !== undefined) policy.adminApprovalRequired = adminApprovalRequired;
   if (status) policy.status = status;
 
   await policy.save();

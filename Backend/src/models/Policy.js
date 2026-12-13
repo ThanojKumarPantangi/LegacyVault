@@ -41,10 +41,6 @@ const policySchema = new mongoose.Schema(
         ref: "Asset",
       },
     ],
-    adminApprovalRequired: {
-      type: Boolean,
-      default: true,
-    },
     status: {
       type: String,
       enum: ["ACTIVE", "INACTIVE", "COMPLETED"],
