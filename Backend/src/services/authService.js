@@ -3,7 +3,8 @@ import bcrypt from "bcrypt";
 import { User } from "../models/User.js";
 import { PendingSignup } from "../models/PendingSignup.js";
 import { PasswordResetToken } from "../models/PasswordResetToken.js";
-import { generateToken } from "../utils/generateToken.js";
+import { RefreshToken } from "../models/RefreshToken.js";
+import { generateToken, generateRefreshToken } from "../utils/generateToken.js";
 import {
   sendSignupVerificationEmail,
   sendPasswordResetEmail,
@@ -30,32 +31,30 @@ export const registerUser = async ({ name, email, password, role }) => {
     }
   }
 
+  const existingPending = await PendingSignup.findOne({ email: normalizedEmail });
+  if (existingPending) {
+    const err = new Error("The account is already registered. Please continue with the login process.");
+    err.statusCode = 400;
+    err.errorCode = "ACCOUNT_ALREADY_REGISTERED";
+    throw err;
+  }
+
   // Generate secure token and expiry
   const rawToken = crypto.randomBytes(32).toString("hex");
   const verificationTokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
   const verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
-  let pending = await PendingSignup.findOne({ email: normalizedEmail });
   const salt = await bcrypt.genSalt(10);
   const passwordHash = await bcrypt.hash(password, salt);
 
-  if (pending) {
-    // Re-use signup details, update token and expiry
-    pending.name = name;
-    pending.passwordHash = passwordHash;
-    pending.verificationTokenHash = verificationTokenHash;
-    pending.verificationTokenExpiresAt = verificationTokenExpiresAt;
-    await pending.save();
-  } else {
-    pending = new PendingSignup({
-      name,
-      email: normalizedEmail,
-      passwordHash,
-      verificationTokenHash,
-      verificationTokenExpiresAt,
-    });
-    await pending.save();
-  }
+  const pending = new PendingSignup({
+    name,
+    email: normalizedEmail,
+    passwordHash,
+    verificationTokenHash,
+    verificationTokenExpiresAt,
+  });
+  await pending.save();
 
   // Send verification email
   const verifyUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/verify-email?token=${rawToken}`;
@@ -142,6 +141,58 @@ export const verifyUserEmail = async (token) => {
 };
 
 /**
+ * Cancels active verification cases for an owner upon verified activity (login or pulse).
+ */
+const cancelActiveVerificationCasesForOwner = async (ownerId, method) => {
+  try {
+    const { Policy } = await import("../models/Policy.js");
+    const { VerificationCase } = await import("../models/VerificationCase.js");
+
+    const ownerPolicies = await Policy.find({ ownerId });
+    const policyIds = ownerPolicies.map((p) => p._id);
+
+    if (policyIds.length === 0) return;
+
+    const activeCases = await VerificationCase.find({
+      ownerId,
+      policyId: { $in: policyIds },
+      status: { $in: ["OWNER_CONFIRMATION_PENDING", "NOMINEE_CONFIRMATION_PENDING"] },
+    });
+
+    for (const vCase of activeCases) {
+      const updatedCase = await VerificationCase.findOneAndUpdate(
+        { _id: vCase._id, ownerId, status: vCase.status },
+        {
+          $set: {
+            status: "OWNER_AVAILABLE",
+            completedAt: new Date(),
+          },
+          $unset: {
+            ownerTokenHash: 1,
+            ownerResponseDeadline: 1,
+            nomineeTokenHash: 1,
+            nomineeResponseDeadline: 1,
+          },
+        },
+        { returnDocument: "after" }
+      );
+
+      if (updatedCase) {
+        await logAuditEvent({
+          actorId: ownerId,
+          action: "OWNER_AVAILABILITY_RESPONDED",
+          resourceType: "VerificationCase",
+          resourceId: vCase._id,
+          metadata: { ownerId, method, response: "AVAILABLE" },
+        });
+      }
+    }
+  } catch (err) {
+    console.error(`[${method} CANCEL EXCEPTION]:`, err.message);
+  }
+};
+
+/**
  * Log in a user.
  */
 export const loginUser = async ({ email, password }) => {
@@ -201,58 +252,14 @@ export const loginUser = async ({ email, password }) => {
     await user.save();
 
     // Cancel active verification cases for this owner upon successful login
-    try {
-      const { Policy } = await import("../models/Policy.js");
-      const { VerificationCase } = await import("../models/VerificationCase.js");
-      const { logAuditEvent } = await import("./auditService.js");
-
-      const ownerPolicies = await Policy.find({ ownerId: user._id });
-      const policyIds = ownerPolicies.map(p => p._id);
-
-      if (policyIds.length > 0) {
-        const activeCases = await VerificationCase.find({
-          ownerId: user._id,
-          policyId: { $in: policyIds },
-          status: { $in: ["OWNER_CONFIRMATION_PENDING", "NOMINEE_CONFIRMATION_PENDING"] }
-        });
-
-        for (const vCase of activeCases) {
-          const updatedCase = await VerificationCase.findOneAndUpdate(
-            { _id: vCase._id, ownerId: user._id, status: vCase.status },
-            {
-              $set: {
-                status: "OWNER_AVAILABLE",
-                completedAt: new Date()
-              },
-              $unset: {
-                ownerTokenHash: 1,
-                ownerResponseDeadline: 1,
-                nomineeTokenHash: 1,
-                nomineeResponseDeadline: 1
-              }
-            },
-            { returnDocument: "after" }
-          );
-
-          if (updatedCase) {
-            await logAuditEvent({
-              actorId: user._id,
-              action: "OWNER_AVAILABILITY_RESPONDED",
-              resourceType: "VerificationCase",
-              resourceId: vCase._id,
-              metadata: { ownerId: user._id, method: "LOGIN", response: "AVAILABLE" }
-            });
-          }
-        }
-      }
-    } catch (err) {
-      console.error("[LOGIN CANCEL EXCEPTION]:", err.message);
-    }
+    await cancelActiveVerificationCasesForOwner(user._id, "LOGIN");
 
     const userObject = user.toObject();
     delete userObject.password;
     const token = generateToken(user);
-    return { user: userObject, token };
+    const { rawToken: refreshToken, tokenHash, expiresAt } = generateRefreshToken();
+    await RefreshToken.create({ userId: user._id, tokenHash, expiresAt });
+    return { user: userObject, token, refreshToken };
   }
 
   // 2. User doesn't exist, check PendingSignup
@@ -263,6 +270,16 @@ export const loginUser = async ({ email, password }) => {
       const err = new Error("Invalid email or password");
       err.statusCode = 401;
       err.errorCode = "INVALID_CREDENTIALS";
+      throw err;
+    }
+
+    const COOLDOWN_MS = 60 * 1000;
+    if (pending.updatedAt && Date.now() - new Date(pending.updatedAt).getTime() < COOLDOWN_MS) {
+      const err = new Error(
+        "Your account is not verified. Please check your inbox or wait a minute before requesting another verification email."
+      );
+      err.statusCode = 400;
+      err.errorCode = "EMAIL_NOT_VERIFIED";
       throw err;
     }
 
@@ -359,6 +376,7 @@ export const forgotPassword = async (email) => {
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
 
     await PasswordResetToken.deleteMany({ userId: user._id });
+  await RefreshToken.deleteMany({ userId: user._id });
 
     const resetToken = new PasswordResetToken({
       userId: user._id,
@@ -424,6 +442,7 @@ export const resetPassword = async (token, newPassword) => {
   await resetToken.save();
 
   await PasswordResetToken.deleteMany({ userId: user._id });
+  await RefreshToken.deleteMany({ userId: user._id });
 
   return {
     success: true,
@@ -443,4 +462,155 @@ export const getUserProfile = async (userId) => {
     throw err;
   }
   return user;
+};
+
+/**
+ * Updates the authenticated user's display name.
+ */
+export const updateUserProfile = async (userId, { name }) => {
+  const trimmedName = typeof name === "string" ? name.trim() : "";
+  if (!trimmedName) {
+    const err = new Error("Name is required");
+    err.statusCode = 400;
+    err.errorCode = "INVALID_NAME";
+    throw err;
+  }
+
+  const user = await User.findById(userId);
+  if (!user) {
+    const err = new Error("User profile not found");
+    err.statusCode = 404;
+    err.errorCode = "USER_NOT_FOUND";
+    throw err;
+  }
+
+  user.name = trimmedName;
+  user.lastActiveAt = new Date();
+  await user.save();
+
+  return user;
+};
+
+/**
+ * Changes password for an authenticated user after verifying current password.
+ */
+export const changeUserPassword = async (userId, { currentPassword, newPassword }) => {
+  if (!currentPassword || !newPassword) {
+    const err = new Error("Current password and new password are required");
+    err.statusCode = 400;
+    err.errorCode = "MISSING_FIELDS";
+    throw err;
+  }
+
+  if (newPassword.length < 6) {
+    const err = new Error("New password must be at least 6 characters long.");
+    err.statusCode = 400;
+    err.errorCode = "INVALID_PASSWORD";
+    throw err;
+  }
+
+  const user = await User.findById(userId).select("+password");
+  if (!user) {
+    const err = new Error("User profile not found");
+    err.statusCode = 404;
+    err.errorCode = "USER_NOT_FOUND";
+    throw err;
+  }
+
+  const isMatch = await user.matchPassword(currentPassword);
+  if (!isMatch) {
+    const err = new Error("Current password is incorrect.");
+    err.statusCode = 401;
+    err.errorCode = "INVALID_CREDENTIALS";
+    throw err;
+  }
+
+  if (currentPassword === newPassword) {
+    const err = new Error("New password must be different from your current password.");
+    err.statusCode = 400;
+    err.errorCode = "SAME_PASSWORD";
+    throw err;
+  }
+
+  user.password = newPassword;
+  user.lastActiveAt = new Date();
+  await user.save();
+
+  await RefreshToken.deleteMany({ userId: user._id });
+
+  return {
+    success: true,
+    message: "Password updated successfully.",
+  };
+};
+
+/**
+ * Records a manual pulse signal, refreshes lastActiveAt, and halts active verification cases.
+ */
+export const recordPulseSignal = async (userId) => {
+  const user = await User.findById(userId);
+  if (!user) {
+    const err = new Error("User profile not found");
+    err.statusCode = 404;
+    err.errorCode = "USER_NOT_FOUND";
+    throw err;
+  }
+
+  user.lastActiveAt = new Date();
+  await user.save();
+
+  await cancelActiveVerificationCasesForOwner(user._id, "PULSE");
+
+  return user;
+};
+
+/**
+ * Rotates a refresh token and issues a new access token.
+ */
+export const refreshAccessToken = async (rawRefreshToken) => {
+  if (!rawRefreshToken) {
+    const err = new Error("Refresh token is required");
+    err.statusCode = 400;
+    err.errorCode = "MISSING_REFRESH_TOKEN";
+    throw err;
+  }
+
+  const tokenHash = crypto.createHash("sha256").update(rawRefreshToken).digest("hex");
+  const existing = await RefreshToken.findOneAndDelete({ tokenHash });
+
+  if (!existing || existing.expiresAt <= new Date()) {
+    const err = new Error("Invalid or expired refresh token. Please sign in again.");
+    err.statusCode = 401;
+    err.errorCode = "INVALID_REFRESH_TOKEN";
+    throw err;
+  }
+
+  const user = await User.findById(existing.userId);
+  if (!user) {
+    const err = new Error("User not found");
+    err.statusCode = 401;
+    err.errorCode = "USER_NOT_FOUND";
+    throw err;
+  }
+
+  user.lastActiveAt = new Date();
+  await user.save();
+
+  const token = generateToken(user);
+  const { rawToken: refreshToken, tokenHash: newHash, expiresAt } = generateRefreshToken();
+  await RefreshToken.create({ userId: user._id, tokenHash: newHash, expiresAt });
+
+  return { token, refreshToken };
+};
+
+/**
+ * Revokes a refresh token (or all tokens for the user) on logout.
+ */
+export const revokeRefreshToken = async (userId, rawRefreshToken) => {
+  if (rawRefreshToken) {
+    const tokenHash = crypto.createHash("sha256").update(rawRefreshToken).digest("hex");
+    await RefreshToken.deleteOne({ tokenHash });
+  } else if (userId) {
+    await RefreshToken.deleteMany({ userId });
+  }
 };
