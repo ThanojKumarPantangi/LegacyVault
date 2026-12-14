@@ -23,9 +23,9 @@ const generateEmailTemplate = (content) => `
      * We default to light mode because clients that don't support media queries will fall back to this.
      */
     body { margin: 0; padding: 0; background-color: #f3f4f6; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-    .wrapper { width: 100%; table-layout: fixed; background-color: #f3f4f6; padding-bottom: 40px; }
-    .main { background-color: #ffffff; margin: 40px auto; max-width: 600px; border-radius: 8px; border: 1px solid #e5e7eb; overflow: hidden; color: #374151; }
-    .header { padding: 30px; text-align: center; border-bottom: 1px solid #e5e7eb; background-color: #ffffff; }
+    .wrapper { width: 100%; table-layout: fixed; background-color: #f3f4f6; padding: 24px 12px 40px 12px; box-sizing: border-box; }
+    .main { background-color: #ffffff; margin: 16px auto; width: 100%; max-width: 600px; border-radius: 8px; border: 1px solid #e5e7eb; overflow: hidden; color: #374151; box-sizing: border-box; }
+    .header { padding: 28px 30px; text-align: center; border-bottom: 1px solid #e5e7eb; background-color: #ffffff; }
     .header h1 { margin: 0; color: #111827; font-size: 24px; font-weight: 600; letter-spacing: 1px; }
     .header h1 span { color: #6366F1; } /* Indigo accent for Vault */
     .body-content { padding: 30px; line-height: 1.6; font-size: 16px; }
@@ -35,13 +35,30 @@ const generateEmailTemplate = (content) => `
     .info-box { background-color: #f8fafc; border-left: 4px solid #6366F1; padding: 15px 20px; border-radius: 0 6px 6px 0; margin: 20px 0; }
     .footer { padding: 20px; text-align: center; font-size: 12px; color: #6b7280; border-top: 1px solid #e5e7eb; background-color: #f9fafb; }
     .footer p { margin: 5px 0; }
-    .btn { display: inline-block; background-color: #6366F1; color: #ffffff !important; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; margin-top: 15px; text-align: center; }
+    .btn-group { margin-top: 24px; }
+    .btn { display: inline-block; background-color: #6366F1; color: #ffffff !important; text-decoration: none; padding: 12px 22px; border-radius: 6px; font-weight: 600; font-size: 15px; margin-top: 15px; text-align: center; box-sizing: border-box; }
+    .btn-spaced { margin: 0 12px 12px 0; }
     .btn:hover { background-color: #4F46E5; }
     .status-approved { color: #10B981; font-weight: bold; }
     .status-rejected { color: #EF4444; font-weight: bold; }
     .border-approved { border-left-color: #10B981; }
     .border-rejected { border-left-color: #EF4444; }
     .border-warning { border-left-color: #F59E0B; }
+
+    /*
+     * MOBILE RESPONSIVE OVERRIDES
+     */
+    @media only screen and (max-width: 600px) {
+      .wrapper { padding: 12px 8px 24px 8px !important; }
+      .main { margin: 0 auto !important; border-radius: 6px !important; }
+      .header { padding: 22px 18px !important; }
+      .header h1 { font-size: 21px !important; }
+      .body-content { padding: 22px 18px !important; font-size: 15px !important; }
+      .body-content h3 { font-size: 18px !important; }
+      .info-box { padding: 12px 14px !important; }
+      .btn, .btn-spaced { display: block !important; width: 100% !important; margin: 12px 0 0 0 !important; text-align: center !important; }
+      .footer { padding: 16px 14px !important; }
+    }
 
     /* 
      * DARK MODE OVERRIDES
@@ -210,26 +227,6 @@ export const sendOwnerAvailabilityCheck = async (ownerEmail, ownerName, respondU
 };
 
 /**
- * Sends notification when owner confirms availability.
- * strictly NO asset/document/sensitive details.
- */
-export const sendOwnerAvailableConfirmation = async (ownerEmail, ownerName) => {
-  const subject = "LegacyVault Availability Confirmed";
-  const html = generateEmailTemplate(`
-    <h3>Hello ${ownerName},</h3>
-    <p>You have successfully confirmed that you are available.</p>
-    
-    <div class="info-box border-approved">
-      <p style="margin: 0;">Please log in to LegacyVault to keep your account active.</p>
-    </div>
-    
-    <a href="${env.CLIENT_URL || "http://localhost:5173"}/login" class="btn" style="background-color: #10B981;">Log in to LegacyVault</a>
-  `);
-  
-  return await sendEmail({ to: ownerEmail, subject, html });
-};
-
-/**
  * Sends availability check to nominee (Step 2).
  * strictly NO owner assets, document details, property details, or passwords.
  */
@@ -243,9 +240,9 @@ export const sendNomineeAvailabilityCheck = async (nomineeEmail, nomineeName, av
       <p style="margin: 0;">Is the account owner currently available? Please select the appropriate response below.</p>
     </div>
     
-    <div style="margin-top: 25px; display: flex; gap: 15px; flex-wrap: wrap;">
-      <a href="${availableUrl}" class="btn" style="background-color: #10B981; margin: 0; padding: 12px 20px;">Owner is Available</a>
-      <a href="${unavailableUrl}" class="btn" style="background-color: #EF4444; margin: 0; padding: 12px 20px;">Owner is Not Available</a>
+    <div class="btn-group">
+      <a href="${availableUrl}" class="btn btn-spaced" style="background-color: #10B981; margin: 0 12px 12px 0; padding: 12px 20px;">Owner is Available</a>
+      <a href="${unavailableUrl}" class="btn btn-spaced" style="background-color: #EF4444; margin: 0 0 12px 0; padding: 12px 20px;">Owner is Not Available</a>
     </div>
   `);
   
@@ -283,7 +280,7 @@ export const sendReleasedAssetsEmail = async (nomineeEmail, nomineeName, attachm
       <p style="margin: 0;">The authorized inheritance documents have been released automatically after the required verification and timeout process. They are attached to this email.</p>
     </div>
     
-    <p>You are not required to log in to LegacyVault to receive these documents, but you may optionally log in to access them securely at any time.</p>
+    <p>All authorized inheritance records and attachments have been delivered directly to this email. Please download and store them in a secure location.</p>
   `);
   
   return await sendEmail({ to: nomineeEmail, subject, html, attachments });

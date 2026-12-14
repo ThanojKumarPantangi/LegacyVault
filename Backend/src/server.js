@@ -9,7 +9,7 @@ const startServer = async () => {
     await connectDB();
 
     // 2. Initialize Inactivity cron checker
-    initInactivityJob();
+    // initInactivityJob();
 
     // 3. Listen for requests
     const PORT = env.PORT || 5000;

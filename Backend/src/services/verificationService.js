@@ -9,7 +9,6 @@ import { decryptBuffer } from "./encryptionService.js";
 import { getFile } from "./storageService.js";
 import {
   sendOwnerAvailabilityCheck,
-  sendOwnerAvailableConfirmation,
   sendNomineeAvailabilityCheck,
   sendNomineeOwnerAvailableNotification,
   sendReleasedAssetsEmail,
@@ -414,6 +413,11 @@ export const respondOwnerAvailability = async (token) => {
     throw err;
   }
 
+  await User.updateOne(
+    { _id: updatedCase.ownerId },
+    { $set: { lastActiveAt: new Date() } }
+  );
+
   await logAuditEvent({
     action: "OWNER_AVAILABILITY_RESPONDED",
     resourceType: "VerificationCase",
@@ -421,18 +425,8 @@ export const respondOwnerAvailability = async (token) => {
     metadata: { ownerId: updatedCase.ownerId, method: "LINK", response: "AVAILABLE" }
   });
 
-  // Try sending confirmation email
-  try {
-    const owner = await User.findById(updatedCase.ownerId);
-    if (owner) {
-      await sendOwnerAvailableConfirmation(owner.email, owner.name);
-    }
-  } catch (emailErr) {
-    console.error("Failed to send owner confirmation email:", emailErr.message);
-  }
-
   return {
-    message: "You have confirmed that you are available. Please log in to LegacyVault to keep your account active."
+    message: "You have confirmed that you are available. Your account activity has been refreshed."
   };
 };
 
@@ -507,6 +501,11 @@ export const respondNomineeAvailability = async (token, choice) => {
       err.statusCode = 400;
       throw err;
     }
+
+    await User.updateOne(
+      { _id: updatedCase.ownerId },
+      { $set: { lastActiveAt: new Date() } }
+    );
 
     await logAuditEvent({
       action: "NOMINEE_AVAILABILITY_RESPONDED",
