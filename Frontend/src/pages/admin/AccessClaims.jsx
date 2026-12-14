@@ -96,6 +96,11 @@ const AccessClaims = () => {
                     <span className="font-medium text-[var(--text-primary)] block truncate">
                       {req.nomineeId?.name || "Revoked nominee"}
                     </span>
+                    {req.nomineeId?.email && (
+                      <span className="text-[11px] text-[var(--text-secondary)] block truncate">
+                        {req.nomineeId.email}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -138,14 +143,19 @@ const AccessClaims = () => {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="font-medium text-[var(--text-primary)]">
-                        {req.nomineeId?.name || "Revoked nominee"}
-                      </div>
-                      <div className="mt-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-[var(--text-primary)]">
+                          {req.nomineeId?.name || "Revoked nominee"}
+                        </span>
                         <Badge status="seal">
                           {req.nomineeId?.relationship || "Nominee"}
                         </Badge>
                       </div>
+                      {req.nomineeId?.email && (
+                        <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                          {req.nomineeId.email}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <div className="font-medium text-[var(--text-primary)] flex items-center gap-1.5">

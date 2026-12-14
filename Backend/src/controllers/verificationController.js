@@ -46,3 +46,21 @@ export const handleNomineeResponse = asyncHandler(async (req, res) => {
     });
   }
 });
+
+export const getReleasedInheritance = asyncHandler(async (req, res) => {
+  const data = await verificationService.getReleasedInheritanceByToken(req.query.token);
+  res.status(200).json({
+    success: true,
+    data,
+  });
+});
+
+export const downloadReleasedAssetFile = asyncHandler(async (req, res) => {
+  const fileData = await verificationService.downloadReleasedFileByToken(
+    req.query.token,
+    req.params.assetId
+  );
+  res.setHeader("Content-Disposition", `attachment; filename="${fileData.originalName}"`);
+  res.setHeader("Content-Type", fileData.mimeType);
+  res.send(fileData.buffer);
+});

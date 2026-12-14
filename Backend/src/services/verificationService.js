@@ -5,8 +5,9 @@ import { Nominee } from "../models/Nominee.js";
 import { Asset } from "../models/Asset.js";
 import { VerificationCase } from "../models/VerificationCase.js";
 import { AccessRequest } from "../models/AccessRequest.js";
-import { decryptBuffer } from "./encryptionService.js";
+import { decrypt, decryptBuffer } from "./encryptionService.js";
 import { getFile } from "./storageService.js";
+import { serializeAssetDetail } from "../utils/serializers.js";
 import {
   sendOwnerAvailabilityCheck,
   sendNomineeAvailabilityCheck,
@@ -81,29 +82,16 @@ export const authorizeAssetReleaseForCase = async (vCase) => {
 
     // Only transition and notify if authorization succeeded for ALL assets
     if (allSucceeded && assets.length > 0) {
-      // 1. Prepare attachments for files assigned to this policy
-      const attachments = [];
-      for (const assetId of assets) {
-        try {
-          const asset = await Asset.findOne({ _id: assetId, ownerId: vCase.ownerId });
-          if (asset && asset.fileMetadata && asset.fileMetadata.filename) {
-            const decryptedFile = await getDecryptedAssetFile(asset);
-            attachments.push({
-              name: decryptedFile.originalName || asset.fileMetadata.originalName,
-              content: decryptedFile.buffer.toString("base64")
-            });
-          }
-        } catch (fileErr) {
-          // Log failure but do not crash the entire release workflow
-          console.error(`[RELEASE EMAIL] Failed to fetch/decrypt file for asset ${assetId}:`, fileErr.message);
-        }
-      }
-
-      // 2. Send the email if not already sent
+      // 1. Generate release token and send link email (no attachments)
       let emailSentAt = vCase.releaseNotificationSentAt || null;
+      let releaseTokenHash = vCase.releaseTokenHash || null;
+
       if (!emailSentAt && policy.nomineeId) {
         try {
-          await sendReleasedAssetsEmail(policy.nomineeId.email, policy.nomineeId.name, attachments);
+          const rawReleaseToken = crypto.randomBytes(32).toString("hex");
+          releaseTokenHash = hashToken(rawReleaseToken);
+          const releaseUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/released-inheritance?token=${rawReleaseToken}`;
+          await sendReleasedAssetsEmail(policy.nomineeId.email, policy.nomineeId.name, releaseUrl);
           emailSentAt = new Date();
         } catch (emailErr) {
           console.error("Failed to send release email:", emailErr.message);
@@ -112,14 +100,15 @@ export const authorizeAssetReleaseForCase = async (vCase) => {
         }
       }
 
-      // 3. Transition from ASSET_RELEASE_AUTHORIZED to RELEASED conditionally
+      // 2. Transition from ASSET_RELEASE_AUTHORIZED to RELEASED conditionally
       const finalizedCase = await VerificationCase.findOneAndUpdate(
         { _id: vCase._id, status: "ASSET_RELEASE_AUTHORIZED" },
         {
           $set: {
             status: "RELEASED",
             completedAt: new Date(),
-            releaseNotificationSentAt: emailSentAt
+            releaseNotificationSentAt: emailSentAt,
+            releaseTokenHash,
           },
           $unset: {
             ownerTokenHash: 1,
@@ -587,6 +576,149 @@ export const getDecryptedAssetFile = async (asset) => {
     originalName: asset.fileMetadata.originalName,
     mimeType: asset.fileMetadata.mimeType,
   };
+};
+
+/**
+ * Validates a release access token and returns its associated case, policy, nominee, and owner.
+ */
+const validateReleaseTokenCase = async (token) => {
+  if (!token) {
+    const err = new Error("Release token is required.");
+    err.statusCode = 400;
+    err.errorCode = "MISSING_TOKEN";
+    throw err;
+  }
+
+  const tokenHash = hashToken(token);
+  const vCase = await VerificationCase.findOne({
+    releaseTokenHash: tokenHash,
+    status: "RELEASED",
+  });
+
+  if (!vCase) {
+    const err = new Error("Invalid or expired release link.");
+    err.statusCode = 403;
+    err.errorCode = "INVALID_RELEASE_TOKEN";
+    throw err;
+  }
+
+  const [nominee, policy, owner] = await Promise.all([
+    Nominee.findById(vCase.nomineeId),
+    Policy.findById(vCase.policyId),
+    User.findById(vCase.ownerId).select("name email"),
+  ]);
+
+  if (
+    !nominee ||
+    nominee.status !== "ACTIVE" ||
+    nominee.emailVerified !== true ||
+    nominee.ownerId.toString() !== vCase.ownerId.toString()
+  ) {
+    const err = new Error("Access denied. Nominee is no longer authorized.");
+    err.statusCode = 403;
+    err.errorCode = "ACCESS_DENIED";
+    throw err;
+  }
+
+  if (!policy) {
+    const err = new Error("Associated inheritance policy not found.");
+    err.statusCode = 404;
+    err.errorCode = "POLICY_NOT_FOUND";
+    throw err;
+  }
+
+  return { vCase, policy, nominee, owner };
+};
+
+/**
+ * Retrieves decrypted released assets for a nominee via their release link token.
+ */
+export const getReleasedInheritanceByToken = async (token) => {
+  const { vCase, policy, nominee, owner } = await validateReleaseTokenCase(token);
+
+  const decryptedAssets = [];
+  for (const assetId of policy.assets || []) {
+    const asset = await Asset.findOne({ _id: assetId, ownerId: vCase.ownerId });
+    if (!asset) continue;
+
+    const assetObj = asset.toObject();
+    if (assetObj.encryptedData?.ciphertext) {
+      assetObj.sensitiveData = decrypt(
+        assetObj.encryptedData.ciphertext,
+        assetObj.encryptedData.iv,
+        assetObj.encryptedData.tag
+      );
+    }
+
+    const request = await AccessRequest.findOne({
+      verificationCaseId: vCase._id,
+      nomineeId: nominee._id,
+      assetId: asset._id,
+      status: "APPROVED",
+    });
+
+    if (request) {
+      request.status = "RELEASED";
+      request.releasedAt = new Date();
+      await request.save();
+
+      await logAuditEvent({
+        action: "ASSET_RELEASED",
+        resourceType: "Asset",
+        resourceId: asset._id,
+        metadata: {
+          nomineeId: nominee._id,
+          accessRequestId: request._id,
+        },
+      });
+    }
+
+    decryptedAssets.push(serializeAssetDetail(assetObj));
+  }
+
+  return {
+    ownerName: owner?.name || "Vault Owner",
+    nomineeName: nominee.name,
+    relationship: nominee.relationship,
+    releasedAt: vCase.completedAt,
+    assets: decryptedAssets,
+  };
+};
+
+/**
+ * Downloads a decrypted asset file via the nominee's release link token.
+ */
+export const downloadReleasedFileByToken = async (token, assetId) => {
+  const { vCase, policy, nominee } = await validateReleaseTokenCase(token);
+
+  const isAssigned = (policy.assets || []).some(
+    (id) => id.toString() === assetId.toString()
+  );
+  if (!isAssigned) {
+    const err = new Error("Access denied. Asset is not part of this inheritance.");
+    err.statusCode = 403;
+    err.errorCode = "ACCESS_DENIED";
+    throw err;
+  }
+
+  const asset = await Asset.findOne({ _id: assetId, ownerId: vCase.ownerId });
+  if (!asset) {
+    const err = new Error("Asset not found.");
+    err.statusCode = 404;
+    err.errorCode = "ASSET_NOT_FOUND";
+    throw err;
+  }
+
+  const fileData = await getDecryptedAssetFile(asset);
+
+  await logAuditEvent({
+    action: "ASSET_DOWNLOADED",
+    resourceType: "Asset",
+    resourceId: asset._id,
+    metadata: { nomineeId: nominee._id, via: "RELEASE_LINK" },
+  });
+
+  return fileData;
 };
 
 /**

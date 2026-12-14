@@ -118,6 +118,7 @@ export const serializeAdminAccessRequest = (req) => {
         ? {
             _id: req.nomineeId._id,
             name: req.nomineeId.name,
+            email: req.nomineeId.email,
             relationship: req.nomineeId.relationship,
           }
         : pickId(req.nomineeId),

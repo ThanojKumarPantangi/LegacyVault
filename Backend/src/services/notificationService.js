@@ -144,7 +144,7 @@ const enforceEmailRateLimit = (to) => {
 /**
  * Sends an email using Brevo's API. Logs to console as fallback in development if API key is missing.
  */
-export const sendEmail = async ({ to, subject, html, attachments }) => {
+export const sendEmail = async ({ to, subject, html }) => {
   enforceEmailRateLimit(to);
 
   try {
@@ -156,7 +156,6 @@ export const sendEmail = async ({ to, subject, html, attachments }) => {
           To: ${to}
           Subject: ${subject}
           Content: ${html.replace(/<[^>]*>/g, " ")}
-          Attachments count: ${attachments ? attachments.length : 0}
           ====================================
         `);
         return { message: "Simulated email sent successfully (dev fallback)" };
@@ -181,11 +180,6 @@ export const sendEmail = async ({ to, subject, html, attachments }) => {
       subject,
       htmlContent: html,
     };
-
-    if (attachments && attachments.length > 0) {
-      payload.attachment = attachments;
-      payload.attachments = attachments;
-    }
 
     const response = await axios.post(
       "https://api.brevo.com/v3/smtp/email",
@@ -268,22 +262,24 @@ export const sendNomineeOwnerAvailableNotification = async (nomineeEmail, nomine
 };
 
 /**
- * Sends released documents directly to the nominee via email.
+ * Sends a secure link to the nominee so they can view decrypted assets and download files.
  */
-export const sendReleasedAssetsEmail = async (nomineeEmail, nomineeName, attachments = []) => {
-  const subject = "LegacyVault — Your Inheritance Documents Have Been Released";
+export const sendReleasedAssetsEmail = async (nomineeEmail, nomineeName, releaseUrl) => {
+  const subject = "LegacyVault — Your Inheritance Assets Are Ready";
   const html = generateEmailTemplate(`
     <h3>Hello ${nomineeName},</h3>
     <p>We are writing to inform you that the owner's configured inheritance workflow has completed.</p>
     
     <div class="info-box border-approved">
-      <p style="margin: 0;">The authorized inheritance documents have been released automatically after the required verification and timeout process. They are attached to this email.</p>
+      <p style="margin: 0;">The authorized inheritance assets have been unlocked following the required verification and grace period checks. Use the button below to view decrypted credentials and download any attached documents.</p>
     </div>
-    
-    <p>All authorized inheritance records and attachments have been delivered directly to this email. Please download and store them in a secure location.</p>
+
+    <div class="btn-group">
+      <a href="${releaseUrl}" class="btn" style="background-color: #10B981; margin: 0;">View Released Assets</a>
+    </div>
   `);
   
-  return await sendEmail({ to: nomineeEmail, subject, html, attachments });
+  return await sendEmail({ to: nomineeEmail, subject, html });
 };
 
 export const sendSignupVerificationEmail = async (email, name, verificationUrl) => {

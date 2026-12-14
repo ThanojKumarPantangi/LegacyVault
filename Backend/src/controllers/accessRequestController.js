@@ -2,8 +2,6 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { AccessRequest } from "../models/AccessRequest.js";
 import { serializeUserAccessRequest } from "../utils/serializers.js";
 
-// Manual access requests are deprecated and handled automatically by the inactivity workflow.
-
 export const getAccessRequests = asyncHandler(async (req, res) => {
   const filter = req.user.role === "USER" ? { ownerId: req.user._id } : {};
 

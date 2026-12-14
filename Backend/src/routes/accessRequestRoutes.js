@@ -8,7 +8,6 @@ const router = express.Router();
 
 router.use(authenticate);
 
-// POST route for creating access request has been deprecated
 router.get("/", getAccessRequests);
 
 export default router;

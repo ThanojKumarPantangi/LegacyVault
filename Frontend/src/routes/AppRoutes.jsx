@@ -35,8 +35,9 @@ import AdminUsers from "../pages/admin/Users.jsx";
 import AdminAccessClaims from "../pages/admin/AccessClaims.jsx";
 import AdminLogs from "../pages/admin/AuditLogs.jsx";
 
-// Public Verify response page
+// Public Verify & Release pages
 import VerifyRespond from "../pages/auth/VerifyRespond.jsx";
+import ReleasedInheritance from "../pages/auth/ReleasedInheritance.jsx";
 
 const AppRoutes = () => {
   const dispatch = useDispatch();
@@ -69,8 +70,9 @@ const AppRoutes = () => {
         <Route path="/reset-password" element={<ResetPassword />} />
       </Route>
 
-      {/* Public Verification Response Route (No Auth Guard / No Redirect) */}
+      {/* Public Verification & Release Routes (No Auth Guard / No Redirect) */}
       <Route path="/verify-respond" element={<VerifyRespond />} />
+      <Route path="/released-inheritance" element={<ReleasedInheritance />} />
 
       {/* Private/Protected Routes */}
       <Route element={<ProtectedRoute />}>

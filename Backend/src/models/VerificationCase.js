@@ -66,6 +66,10 @@ const verificationCaseSchema = new mongoose.Schema(
     releaseNotificationSentAt: {
       type: Date,
     },
+    releaseTokenHash: {
+      type: String,
+      index: true,
+    },
     triggeredAt: {
       type: Date,
       default: Date.now,
