@@ -20,6 +20,7 @@ import VerifyUserEmail from "../pages/auth/VerifyUserEmail.jsx";
 import VerifyNomineeEmail from "../pages/auth/VerifyNomineeEmail.jsx";
 import ForgotPassword from "../pages/auth/ForgotPassword.jsx";
 import ResetPassword from "../pages/auth/ResetPassword.jsx";
+import RecoverReleaseLink from "../pages/auth/RecoverReleaseLink.jsx";
 
 // User Pages
 import UserDashboard from "../pages/user/Dashboard.jsx";
@@ -68,6 +69,7 @@ const AppRoutes = () => {
         <Route path="/verify-email" element={<VerifyUserEmail />} />
         <Route path="/verify-nominee-email" element={<VerifyNomineeEmail />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/recover-release" element={<RecoverReleaseLink />} />
       </Route>
 
       {/* Public Verification & Release Routes (No Auth Guard / No Redirect) */}

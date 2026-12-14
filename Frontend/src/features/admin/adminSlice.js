@@ -42,6 +42,18 @@ export const fetchAccessRequests = createAsyncThunk(
   }
 );
 
+export const resendAdminReleaseLink = createAsyncThunk(
+  "admin/resendAdminReleaseLink",
+  async (requestId, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.post(`/admin/access-requests/${requestId}/resend`);
+      return response;
+    } catch (error) {
+      return rejectWithValue(error.message);
+    }
+  }
+);
+
 export const fetchAuditLogs = createAsyncThunk(
   "admin/fetchAuditLogs",
   async ({ page = 1, limit = 20, action = "", role = "" } = {}, { rejectWithValue }) => {

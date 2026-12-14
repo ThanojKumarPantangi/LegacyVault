@@ -3,6 +3,7 @@ import {
   getDashboardStats,
   getUsers,
   getAccessRequests,
+  resendAdminReleaseLink,
   getAuditLogs,
   simulateInactivity,
 } from "../controllers/adminController.js";
@@ -17,6 +18,7 @@ router.use(authorize("ADMIN"));
 router.get("/dashboard", getDashboardStats);
 router.get("/users", getUsers);
 router.get("/access-requests", getAccessRequests);
+router.post("/access-requests/:id/resend", resendAdminReleaseLink);
 router.get("/audit-logs", getAuditLogs);
 router.post("/simulate-inactivity", simulateInactivity);
 

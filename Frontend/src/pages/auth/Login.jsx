@@ -154,6 +154,15 @@ const Login = () => {
         <Button type="submit" loading={loading} className="w-full mt-2" size="md">
           Sign in
         </Button>
+
+        <div className="pt-2 text-center border-t border-[var(--border-subtle)]">
+          <Link
+            to="/recover-release"
+            className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+          >
+            Nominee lost a release email? <span className="text-[var(--accent-primary-ink)] font-medium hover:underline">Recover link</span>
+          </Link>
+        </div>
       </form>
     </div>
   );

@@ -88,6 +88,17 @@ export const getAccessRequests = asyncHandler(async (req, res) => {
   });
 });
 
+export const resendAdminReleaseLink = asyncHandler(async (req, res) => {
+  const result = await verificationService.resendReleaseLinkForAdmin(
+    req.params.id,
+    req.user._id
+  );
+  res.status(200).json({
+    success: true,
+    message: result.message,
+  });
+});
+
 export const getAuditLogs = asyncHandler(async (req, res) => {
   const { page, limit, skip } = parsePagination(req.query);
   const action = typeof req.query.action === "string" ? req.query.action.trim() : "";

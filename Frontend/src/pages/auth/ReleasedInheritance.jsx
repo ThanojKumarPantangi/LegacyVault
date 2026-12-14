@@ -120,7 +120,12 @@ const ReleasedInheritance = () => {
               Unable to unlock release
             </h1>
             <p className="text-sm text-[var(--text-secondary)]">{error}</p>
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              <Link to="/recover-release">
+                <Button variant="primary" size="md">
+                  Recover Release Link
+                </Button>
+              </Link>
               <Link to="/">
                 <Button variant="secondary" size="md">
                   Return Home

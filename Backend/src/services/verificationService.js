@@ -722,6 +722,110 @@ export const downloadReleasedFileByToken = async (token, assetId) => {
 };
 
 /**
+ * Self-service: Resends fresh release link(s) to a nominee's email for any RELEASED cases.
+ */
+export const resendReleaseLinkByEmail = async (email) => {
+  const normalizedEmail = typeof email === "string" ? email.toLowerCase().trim() : "";
+  if (!normalizedEmail) {
+    const err = new Error("Email address is required.");
+    err.statusCode = 400;
+    err.errorCode = "INVALID_EMAIL";
+    throw err;
+  }
+
+  const nominees = await Nominee.find({
+    email: normalizedEmail,
+    status: "ACTIVE",
+    emailVerified: true,
+  });
+
+  if (nominees.length > 0) {
+    const nomineeById = new Map(nominees.map((n) => [n._id.toString(), n]));
+    const releasedCases = await VerificationCase.find({
+      nomineeId: { $in: nominees.map((n) => n._id) },
+      status: "RELEASED",
+    });
+
+    for (const vCase of releasedCases) {
+      const nominee = nomineeById.get(vCase.nomineeId.toString());
+      if (!nominee) continue;
+
+      const rawReleaseToken = crypto.randomBytes(32).toString("hex");
+      vCase.releaseTokenHash = hashToken(rawReleaseToken);
+      vCase.releaseNotificationSentAt = new Date();
+      await vCase.save();
+
+      const releaseUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/released-inheritance?token=${rawReleaseToken}`;
+      await sendReleasedAssetsEmail(nominee.email, nominee.name, releaseUrl);
+
+      await logAuditEvent({
+        action: "RELEASE_LINK_RESENT",
+        resourceType: "VerificationCase",
+        resourceId: vCase._id,
+        metadata: { nomineeId: nominee._id, method: "SELF_SERVICE" },
+      });
+    }
+  }
+
+  return {
+    message:
+      "If released inheritance records exist for this email, a fresh access link has been sent.",
+  };
+};
+
+/**
+ * Admin: Resends a fresh release link for a specific AccessRequest's VerificationCase.
+ */
+export const resendReleaseLinkForAdmin = async (accessRequestId, adminId) => {
+  const request = await AccessRequest.findById(accessRequestId);
+  if (!request) {
+    const err = new Error("Release record not found.");
+    err.statusCode = 404;
+    err.errorCode = "REQUEST_NOT_FOUND";
+    throw err;
+  }
+
+  const vCase = await VerificationCase.findOne({
+    _id: request.verificationCaseId,
+    status: "RELEASED",
+  });
+  if (!vCase) {
+    const err = new Error("Assets for this case have not been finalized for release yet.");
+    err.statusCode = 400;
+    err.errorCode = "CASE_NOT_RELEASED";
+    throw err;
+  }
+
+  const nominee = await Nominee.findById(vCase.nomineeId);
+  if (!nominee || nominee.status !== "ACTIVE" || !nominee.emailVerified) {
+    const err = new Error("Nominee is not active or email-verified.");
+    err.statusCode = 400;
+    err.errorCode = "NOMINEE_NOT_ACTIVE";
+    throw err;
+  }
+
+  const rawReleaseToken = crypto.randomBytes(32).toString("hex");
+  vCase.releaseTokenHash = hashToken(rawReleaseToken);
+  vCase.releaseNotificationSentAt = new Date();
+  await vCase.save();
+
+  const releaseUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/released-inheritance?token=${rawReleaseToken}`;
+  await sendReleasedAssetsEmail(nominee.email, nominee.name, releaseUrl);
+
+  await logAuditEvent({
+    actorId: adminId,
+    action: "RELEASE_LINK_RESENT",
+    resourceType: "VerificationCase",
+    resourceId: vCase._id,
+    metadata: { nomineeId: nominee._id, method: "ADMIN" },
+  });
+
+  return {
+    message: `Release link resent to ${nominee.email}.`,
+  };
+};
+
+/**
  * Admin: Retrieve paginated automated inheritance access claims across the platform.
  */
 export const getAccessRequestsForAdmin = async ({ page = 1, limit = 20 } = {}) => {

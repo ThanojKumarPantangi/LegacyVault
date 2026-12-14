@@ -1,23 +1,48 @@
 import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { fetchAccessRequests } from "../../features/admin/adminSlice.js";
+import { fetchAccessRequests, resendAdminReleaseLink } from "../../features/admin/adminSlice.js";
 import PageHeader from "../../components/common/PageHeader.jsx";
 import EmptyState from "../../components/common/EmptyState.jsx";
 import ErrorState from "../../components/common/ErrorState.jsx";
 import AlertBanner from "../../components/common/AlertBanner.jsx";
 import Badge from "../../components/common/Badge.jsx";
+import Button from "../../components/common/Button.jsx";
+import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
 import Pagination from "../../components/common/Pagination.jsx";
 import { TableSkeleton } from "../../components/common/Skeleton.jsx";
-import { ShieldAlert, FolderLock, Calendar, CheckCircle2 } from "lucide-react";
+import { ShieldAlert, FolderLock, Calendar, CheckCircle2, Send } from "lucide-react";
 
 const AccessClaims = () => {
   const dispatch = useDispatch();
   const { requests = [], requestsPagination, loading, error } = useSelector((state) => state.admin);
   const [page, setPage] = useState(1);
+  const [resendTarget, setResendTarget] = useState(null);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendError, setResendError] = useState(null);
+  const [resendSuccess, setResendSuccess] = useState("");
 
   useEffect(() => {
     dispatch(fetchAccessRequests({ page, limit: 15 }));
   }, [dispatch, page]);
+
+  const handleResendConfirm = async () => {
+    if (!resendTarget) return;
+    setResendError(null);
+    setResendSuccess("");
+    setResendLoading(true);
+    const result = await dispatch(resendAdminReleaseLink(resendTarget._id));
+    setResendLoading(false);
+
+    if (resendAdminReleaseLink.fulfilled.match(result)) {
+      setResendSuccess(
+        result.payload?.message || `Release link resent to ${resendTarget.nomineeId?.email}.`
+      );
+      setResendTarget(null);
+      setTimeout(() => setResendSuccess(""), 5000);
+    } else {
+      setResendError(result.payload || "Failed to resend release link.");
+    }
+  };
 
   const formatDate = (value) => {
     if (!value) return "—";
@@ -36,6 +61,8 @@ const AccessClaims = () => {
       />
 
       {error && requests.length > 0 && <AlertBanner tone="error">{error}</AlertBanner>}
+
+      {resendSuccess && <AlertBanner tone="success">{resendSuccess}</AlertBanner>}
 
       {loading && requests.length === 0 ? (
         <TableSkeleton rows={5} />
@@ -112,6 +139,22 @@ const AccessClaims = () => {
                     </span>
                   )}
                 </div>
+
+                {req.nomineeId?.email && (
+                  <div className="pt-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={Send}
+                      onClick={() => {
+                        setResendError(null);
+                        setResendTarget(req);
+                      }}
+                    >
+                      Resend Release Link
+                    </Button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -126,6 +169,7 @@ const AccessClaims = () => {
                   <th className="px-6 py-3">Designated asset</th>
                   <th className="px-6 py-3">Timeline</th>
                   <th className="px-6 py-3 text-right">Status</th>
+                  <th className="px-6 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
@@ -183,6 +227,23 @@ const AccessClaims = () => {
                         {req.status}
                       </Badge>
                     </td>
+                    <td className="px-6 py-4 text-right">
+                      {req.nomineeId?.email ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={Send}
+                          onClick={() => {
+                            setResendError(null);
+                            setResendTarget(req);
+                          }}
+                        >
+                          Resend Link
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-[var(--text-muted)]">—</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -195,6 +256,21 @@ const AccessClaims = () => {
           />
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={!!resendTarget}
+        onClose={() => {
+          setResendTarget(null);
+          setResendError(null);
+        }}
+        onConfirm={handleResendConfirm}
+        title="Resend Release Link?"
+        message={`Send a fresh inheritance release link to ${resendTarget?.nomineeId?.email}?`}
+        confirmText="Resend Link"
+        variant="primary"
+        loading={resendLoading}
+        error={resendError}
+      />
     </div>
   );
 };

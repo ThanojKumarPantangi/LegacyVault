@@ -64,3 +64,11 @@ export const downloadReleasedAssetFile = asyncHandler(async (req, res) => {
   res.setHeader("Content-Type", fileData.mimeType);
   res.send(fileData.buffer);
 });
+
+export const resendReleaseLink = asyncHandler(async (req, res) => {
+  const result = await verificationService.resendReleaseLinkByEmail(req.body.email);
+  res.status(200).json({
+    success: true,
+    message: result.message,
+  });
+});
