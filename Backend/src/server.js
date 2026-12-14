@@ -15,7 +15,7 @@ const startServer = async () => {
     const PORT = env.PORT || 5000;
     app.listen(PORT, () => {
       console.log(
-        `[SERVER] LegacyVault Phase 1 backend running in [${env.NODE_ENV}] mode on port ${PORT}`
+        `[SERVER] LegacyVault running in [${env.NODE_ENV}] mode on port ${PORT}`
       );
     });
   } catch (error) {

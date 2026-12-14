@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { env } from "./config/env.js";
+import { supabase, SUPABASE_BUCKET } from "./config/supabase.js";
 
 // Import Middlewares
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -53,6 +54,48 @@ app.use(express.urlencoded({ extended: true }));
 // Basic Health Check
 app.get("/health", (req, res) => {
   res.status(200).json({ success: true, status: "UP", time: new Date() });
+});
+
+// Supabase Storage Health Check
+app.get("/health/supabase", async (req, res) => {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY || !SUPABASE_BUCKET) {
+    return res.status(503).json({
+      success: false,
+      status: "DOWN",
+      service: "supabase",
+      message: "Supabase environment variables are not configured.",
+      time: new Date(),
+    });
+  }
+
+  try {
+    const { error } = await supabase.storage.getBucket(SUPABASE_BUCKET);
+    if (error) {
+      return res.status(503).json({
+        success: false,
+        status: "DOWN",
+        service: "supabase",
+        message: error.message,
+        time: new Date(),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      status: "UP",
+      service: "supabase",
+      bucket: SUPABASE_BUCKET,
+      time: new Date(),
+    });
+  } catch (err) {
+    return res.status(503).json({
+      success: false,
+      status: "DOWN",
+      service: "supabase",
+      message: err.message || "Supabase health check failed.",
+      time: new Date(),
+    });
+  }
 });
 
 // Routes Registration
