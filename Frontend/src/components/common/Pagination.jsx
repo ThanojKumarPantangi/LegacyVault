@@ -31,8 +31,10 @@ const Pagination = ({ pagination, onPageChange, loading = false }) => {
           disabled={page >= totalPages || loading}
           onClick={() => onPageChange(page + 1)}
         >
-          <span>Next</span>
-          <ChevronRight className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            Next
+            <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+          </span>
         </Button>
       </div>
     </div>
