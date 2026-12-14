@@ -55,13 +55,17 @@ const AppRoutes = () => {
       {/* Home Landing Page */}
       <Route path="/" element={<Home />} />
 
-      {/* Public/Auth Routes */}
+      {/* Public/Auth Routes (redirect if already logged in) */}
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+      </Route>
+
+      {/* Email Verification & Password Reset Routes (no auth redirect) */}
+      <Route element={<AuthLayout redirectIfAuthenticated={false} />}>
         <Route path="/verify-email" element={<VerifyUserEmail />} />
         <Route path="/verify-nominee-email" element={<VerifyNomineeEmail />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
       </Route>
 

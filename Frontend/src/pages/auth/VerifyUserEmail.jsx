@@ -5,6 +5,8 @@ import { CheckCircle2, XCircle } from "lucide-react";
 import Button from "../../components/common/Button.jsx";
 import Spinner from "../../components/common/Spinner.jsx";
 
+const verifyEmailRequests = new Map();
+
 const VerifyUserEmail = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
@@ -17,20 +19,24 @@ const VerifyUserEmail = () => {
     if (!token) return;
     let active = true;
 
-    const verify = async () => {
-      try {
-        const response = await apiClient.get(`/auth/verify-email?token=${token}`);
+    let request = verifyEmailRequests.get(token);
+    if (!request) {
+      request = apiClient.get(`/auth/verify-email?token=${token}`);
+      verifyEmailRequests.set(token, request);
+    }
+
+    request
+      .then((response) => {
         if (!active) return;
         setStatus("success");
         setMessage(response.message || "Email verified successfully.");
-      } catch (err) {
+      })
+      .catch((err) => {
         if (!active) return;
         setStatus("error");
         setMessage(err.message || "Invalid or expired verification link.");
-      }
-    };
+      });
 
-    verify();
     return () => {
       active = false;
     };

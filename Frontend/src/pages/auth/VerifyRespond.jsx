@@ -7,6 +7,8 @@ import Spinner from "../../components/common/Spinner.jsx";
 import ThemeToggle from "../../components/common/ThemeToggle.jsx";
 import BrandMark from "../../components/common/BrandMark.jsx";
 
+const respondRequests = new Map();
+
 const VerifyRespond = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
@@ -64,34 +66,41 @@ const VerifyRespond = () => {
     if (!shouldAutoSubmit) return;
     let active = true;
 
-    const run = async () => {
-      try {
-        if (type === "owner") {
-          const res = await apiClient.post("/verification/respond/owner", { token });
-          if (active) {
-            setSuccessMessage(res.message || "Your availability has been confirmed successfully.");
-          }
-        } else if (type === "nominee" && choice) {
-          const res = await apiClient.post("/verification/respond/nominee", {
-            token,
-            choice,
-          });
-          if (active) {
-            setSuccessMessage(res.message || "The owner availability response has been recorded.");
-          }
-        }
-      } catch (err) {
-        if (active) {
-          setErrorMessage(
-            err.message || "Verification response failed. The token may be expired or already used."
-          );
-        }
-      } finally {
-        if (active) setLoading(false);
+    const cacheKey = `${type}:${token}:${choice || ""}`;
+    let request = respondRequests.get(cacheKey);
+    if (!request) {
+      if (type === "owner") {
+        request = apiClient.post("/verification/respond/owner", { token });
+      } else if (type === "nominee" && choice) {
+        request = apiClient.post("/verification/respond/nominee", { token, choice });
       }
-    };
+      if (request) {
+        respondRequests.set(cacheKey, request);
+      }
+    }
 
-    run();
+    if (!request) return;
+
+    request
+      .then((res) => {
+        if (!active) return;
+        setSuccessMessage(
+          res.message ||
+            (type === "owner"
+              ? "Your availability has been confirmed successfully."
+              : "The owner availability response has been recorded.")
+        );
+      })
+      .catch((err) => {
+        if (!active) return;
+        setErrorMessage(
+          err.message || "Verification response failed. The token may be expired or already used."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
     return () => {
       active = false;
     };
