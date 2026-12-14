@@ -16,7 +16,7 @@ const USER_NAV = [
   { name: "Vault Assets", href: "/user/assets", icon: FolderLock },
   { name: "Trusted Nominees", href: "/user/nominees", icon: Users },
   { name: "Inheritance Policies", href: "/user/policies", icon: BookOpen },
-  { name: "Access Claims", href: "/user/access-requests", icon: ShieldAlert },
+  { name: "Released Assets", href: "/user/access-requests", icon: ShieldAlert },
   { name: "Security & Profile", href: "/user/profile", icon: UserIcon },
 ];
 

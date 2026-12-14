@@ -29,8 +29,8 @@ const AccessClaims = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Platform access claims"
-        subtitle="Monitor automated inheritance releases and authorized nominee access claims across all vault accounts."
+        title="Platform released assets"
+        subtitle="Monitor automated inheritance releases and authorized nominee deliveries across all vault accounts."
       />
 
       {error && requests.length > 0 && <AlertBanner tone="error">{error}</AlertBanner>}
@@ -45,8 +45,8 @@ const AccessClaims = () => {
         />
       ) : requests.length === 0 ? (
         <EmptyState
-          title="No access claims logged"
-          description="No automated asset releases or nominee access claims have been triggered across the platform yet."
+          title="No released assets logged"
+          description="No automated asset releases have been triggered across the platform yet."
           icon={ShieldAlert}
         />
       ) : (

@@ -4,9 +4,19 @@ import { useSelector } from "react-redux";
 import { Lock, ShieldCheck, Clock } from "lucide-react";
 import ThemeToggle from "../components/common/ThemeToggle.jsx";
 import BrandMark from "../components/common/BrandMark.jsx";
+import Spinner from "../components/common/Spinner.jsx";
 
 const AuthLayout = () => {
-  const { isAuthenticated, user } = useSelector((state) => state.auth);
+  const { isAuthenticated, token, user, loading } = useSelector((state) => state.auth);
+
+  if ((token && !user) || (loading && !user)) {
+    return (
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex flex-col items-center justify-center gap-3">
+        <Spinner size="lg" className="text-[var(--accent-primary)]" />
+        <span className="text-xs font-medium text-[var(--text-muted)]">Loading session...</span>
+      </div>
+    );
+  }
 
   if (isAuthenticated && user) {
     if (user.role === "ADMIN") return <Navigate to="/admin/dashboard" replace />;

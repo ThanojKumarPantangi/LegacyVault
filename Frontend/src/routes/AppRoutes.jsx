@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { loadCurrentUser } from "../features/auth/authSlice.js";
 
 // Layouts
 import AuthLayout from "../layouts/AuthLayout.jsx";
@@ -37,6 +39,17 @@ import AdminLogs from "../pages/admin/AuditLogs.jsx";
 import VerifyRespond from "../pages/auth/VerifyRespond.jsx";
 
 const AppRoutes = () => {
+  const dispatch = useDispatch();
+  const { token, user } = useSelector((state) => state.auth);
+  const hydratedTokenRef = useRef(null);
+
+  useEffect(() => {
+    if (token && !user && hydratedTokenRef.current !== token) {
+      hydratedTokenRef.current = token;
+      dispatch(loadCurrentUser());
+    }
+  }, [token, user, dispatch]);
+
   return (
     <Routes>
       {/* Home Landing Page */}

@@ -11,7 +11,7 @@ import {
 const ADMIN_NAV = [
   { name: "Control Center", href: "/admin/dashboard", icon: LayoutDashboard },
   { name: "Users Directory", href: "/admin/users", icon: Users },
-  { name: "Access Claims", href: "/admin/access-requests", icon: ShieldAlert },
+  { name: "Released Assets", href: "/admin/access-requests", icon: ShieldAlert },
   { name: "Audit Trail", href: "/admin/audit-logs", icon: History },
 ];
 

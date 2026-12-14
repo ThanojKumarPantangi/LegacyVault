@@ -49,8 +49,8 @@ const AccessRequests = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Inheritance access requests"
-        subtitle="Monitor verification claims, triggered succession workflows, and release history for your protected assets."
+        title="Released assets"
+        subtitle="Monitor automated succession releases and delivery history for your protected assets."
       />
 
       {loading ? (
