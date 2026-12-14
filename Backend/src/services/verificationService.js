@@ -13,6 +13,7 @@ import {
   sendNomineeAvailabilityCheck,
   sendNomineeOwnerAvailableNotification,
   sendReleasedAssetsEmail,
+  sendOwnerAssetsReleasedEmail,
 } from "./notificationService.js";
 import { logAuditEvent } from "./auditService.js";
 
@@ -93,6 +94,20 @@ export const authorizeAssetReleaseForCase = async (vCase) => {
           const releaseUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/released-inheritance?token=${rawReleaseToken}`;
           await sendReleasedAssetsEmail(policy.nomineeId.email, policy.nomineeId.name, releaseUrl);
           emailSentAt = new Date();
+
+          if (policy.ownerId?.email) {
+            try {
+              const ownerReleasedUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/user/access-requests`;
+              await sendOwnerAssetsReleasedEmail(
+                policy.ownerId.email,
+                policy.ownerId.name,
+                policy.nomineeId.name,
+                ownerReleasedUrl
+              );
+            } catch (ownerEmailErr) {
+              console.error("Failed to send owner release notification:", ownerEmailErr.message);
+            }
+          }
         } catch (emailErr) {
           console.error("Failed to send release email:", emailErr.message);
           // Do not transition to RELEASED and return early to allow retry on next run
@@ -223,6 +238,36 @@ export const processInactiveUsers = async (ownerId = null) => {
         } catch (saveErr) {
           console.error("Failed to start owner verification:", saveErr.message);
         }
+      } else if (
+        existingCase.status === "OWNER_CONFIRMATION_PENDING" &&
+        existingCase.ownerResponseDeadline &&
+        existingCase.ownerResponseDeadline > new Date()
+      ) {
+        const REMINDER_INTERVAL_MS = 24 * 60 * 60 * 1000;
+        const lastSent = existingCase.ownerAvailabilityEmailSentAt
+          ? new Date(existingCase.ownerAvailabilityEmailSentAt).getTime()
+          : 0;
+
+        if (Date.now() - lastSent >= REMINDER_INTERVAL_MS) {
+          try {
+            const rawOwnerToken = crypto.randomBytes(32).toString("hex");
+            existingCase.ownerTokenHash = hashToken(rawOwnerToken);
+            existingCase.ownerAvailabilityEmailSentAt = new Date();
+            await existingCase.save();
+
+            const respondUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/verify-respond?token=${rawOwnerToken}&type=owner`;
+            await sendOwnerAvailabilityCheck(owner.email, owner.name, respondUrl);
+
+            await logAuditEvent({
+              action: "OWNER_AVAILABILITY_REMINDER_SENT",
+              resourceType: "VerificationCase",
+              resourceId: existingCase._id,
+              metadata: { ownerId: owner._id },
+            });
+          } catch (reminderErr) {
+            console.error("Failed to send owner availability reminder:", reminderErr.message);
+          }
+        }
       }
     }
   }
@@ -340,6 +385,43 @@ export const processInactiveUsers = async (ownerId = null) => {
 
   for (const vCase of authorizedCases) {
     await authorizeAssetReleaseForCase(vCase);
+  }
+
+  // D. Send 24-hour reminder emails for active NOMINEE_CONFIRMATION_PENDING cases
+  const activeNomineeQuery = ownerId
+    ? { ownerId, status: "NOMINEE_CONFIRMATION_PENDING", nomineeResponseDeadline: { $gt: new Date() } }
+    : { status: "NOMINEE_CONFIRMATION_PENDING", nomineeResponseDeadline: { $gt: new Date() } };
+  const activeNomineeCases = await VerificationCase.find(activeNomineeQuery);
+
+  const REMINDER_INTERVAL_MS = 24 * 60 * 60 * 1000;
+  for (const vCase of activeNomineeCases) {
+    const lastSent = vCase.nomineeAvailabilityEmailSentAt
+      ? new Date(vCase.nomineeAvailabilityEmailSentAt).getTime()
+      : 0;
+    if (Date.now() - lastSent < REMINDER_INTERVAL_MS) continue;
+
+    try {
+      const nominee = await Nominee.findById(vCase.nomineeId);
+      if (!nominee || nominee.status !== "ACTIVE" || !nominee.emailVerified) continue;
+
+      const rawNomineeToken = crypto.randomBytes(32).toString("hex");
+      vCase.nomineeTokenHash = hashToken(rawNomineeToken);
+      vCase.nomineeAvailabilityEmailSentAt = new Date();
+      await vCase.save();
+
+      const availableUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/verify-respond?token=${rawNomineeToken}&type=nominee&choice=available`;
+      const unavailableUrl = `${process.env.CLIENT_URL || "http://localhost:5173"}/verify-respond?token=${rawNomineeToken}&type=nominee&choice=unavailable`;
+      await sendNomineeAvailabilityCheck(nominee.email, nominee.name, availableUrl, unavailableUrl);
+
+      await logAuditEvent({
+        action: "NOMINEE_AVAILABILITY_REMINDER_SENT",
+        resourceType: "VerificationCase",
+        resourceId: vCase._id,
+        metadata: { nomineeId: nominee._id },
+      });
+    } catch (reminderErr) {
+      console.error("Failed to send nominee availability reminder:", reminderErr.message);
+    }
   }
 
   return { processed: policies.length, triggered: triggeredCount };

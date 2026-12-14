@@ -49,11 +49,26 @@ const RecoverReleaseLink = () => {
         <p className="text-xs text-[var(--text-secondary)] mt-2 mb-6 leading-relaxed max-w-sm">
           {message}
         </p>
-        <Link to="/login" className="w-full">
-          <Button variant="secondary" className="w-full" size="md">
-            Return to sign in
+        <div className="w-full space-y-2.5">
+          <Button
+            type="button"
+            variant="primary"
+            className="w-full"
+            size="md"
+            onClick={() => {
+              setSubmitted(false);
+              setError("");
+              setMessage("");
+            }}
+          >
+            Re-enter email
           </Button>
-        </Link>
+          <Link to="/login" className="block w-full">
+            <Button variant="secondary" className="w-full" size="md">
+              Return to sign in
+            </Button>
+          </Link>
+        </div>
       </div>
     );
   }

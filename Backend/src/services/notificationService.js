@@ -282,6 +282,27 @@ export const sendReleasedAssetsEmail = async (nomineeEmail, nomineeName, release
   return await sendEmail({ to: nomineeEmail, subject, html });
 };
 
+/**
+ * Notifies the owner that their assets have been released due to inactivity detection.
+ */
+export const sendOwnerAssetsReleasedEmail = async (ownerEmail, ownerName, nomineeName, releasedAssetsUrl) => {
+  const subject = "LegacyVault — Your Assets Have Been Released Due to Inactivity";
+  const html = generateEmailTemplate(`
+    <h3>Hello ${ownerName},</h3>
+    <p>We are writing to inform you that your configured inheritance assets have been released to <span class="highlight">${nomineeName}</span> due to inactivity detection and elapsed grace periods.</p>
+    
+    <div class="info-box border-warning">
+      <p style="margin: 0;">You can review which assets were released by viewing your Released Assets log in LegacyVault.</p>
+    </div>
+
+    <div class="btn-group">
+      <a href="${releasedAssetsUrl}" class="btn" style="margin: 0;">View Released Assets</a>
+    </div>
+  `);
+
+  return await sendEmail({ to: ownerEmail, subject, html });
+};
+
 export const sendSignupVerificationEmail = async (email, name, verificationUrl) => {
   const subject = "Verify Your LegacyVault Account";
   const html = generateEmailTemplate(`

@@ -5,6 +5,7 @@ import ThemeToggle from "../../components/common/ThemeToggle.jsx";
 import BrandMark from "../../components/common/BrandMark.jsx";
 import Button from "../../components/common/Button.jsx";
 import Badge from "../../components/common/Badge.jsx";
+import Modal from "../../components/common/Modal.jsx";
 import Spinner from "../../components/common/Spinner.jsx";
 import AlertBanner from "../../components/common/AlertBanner.jsx";
 import {
@@ -16,6 +17,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   FolderLock,
+  Eye,
 } from "lucide-react";
 
 const releasedRequests = new Map();
@@ -32,6 +34,30 @@ const ReleasedInheritance = () => {
   const [downloadingId, setDownloadingId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [releaseData, setReleaseData] = useState(null);
+  const [previewingId, setPreviewingId] = useState(null);
+  const [previewFile, setPreviewFile] = useState(null); // { name, mimeType, url, text }
+  const [previewError, setPreviewError] = useState(null);
+
+  const isPreviewable = (mimeType = "") =>
+    mimeType.startsWith("image/") ||
+    mimeType === "application/pdf" ||
+    mimeType.startsWith("text/");
+
+  const closePreview = () => {
+    if (previewFile?.url) {
+      window.URL.revokeObjectURL(previewFile.url);
+    }
+    setPreviewFile(null);
+    setPreviewError(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (previewFile?.url) {
+        window.URL.revokeObjectURL(previewFile.url);
+      }
+    };
+  }, [previewFile]);
 
   useEffect(() => {
     if (!token) return;
@@ -89,6 +115,34 @@ const ReleasedInheritance = () => {
       setDownloadError(err.message || "Failed to download decrypted file.");
     } finally {
       setDownloadingId(null);
+    }
+  };
+
+  const handlePreviewFile = async (asset) => {
+    const { _id: assetId, fileMetadata } = asset;
+    if (!fileMetadata?.originalName) return;
+
+    setDownloadError(null);
+    setPreviewError(null);
+    setPreviewingId(assetId);
+    try {
+      const res = await apiClient.get(
+        `/verification/released/${assetId}/file?token=${encodeURIComponent(token)}`,
+        { responseType: "blob" }
+      );
+      const mimeType = fileMetadata.mimeType || res.data?.type || "";
+      if (mimeType.startsWith("text/")) {
+        const text = await res.data.text();
+        setPreviewFile({ name: fileMetadata.originalName, mimeType, text });
+      } else {
+        const url = window.URL.createObjectURL(res.data);
+        setPreviewFile({ name: fileMetadata.originalName, mimeType, url });
+      }
+    } catch (err) {
+      setPreviewError(err.message || "Failed to preview decrypted file.");
+      setPreviewFile({ name: fileMetadata.originalName, mimeType: fileMetadata.mimeType || "" });
+    } finally {
+      setPreviewingId(null);
     }
   };
 
@@ -259,17 +313,30 @@ const ReleasedInheritance = () => {
                             </p>
                           </div>
                         </div>
-                        <Button
-                          onClick={() =>
-                            handleDownloadFile(asset._id, asset.fileMetadata.originalName)
-                          }
-                          loading={downloadingId === asset._id}
-                          icon={Download}
-                          variant="outline"
-                          size="sm"
-                        >
-                          Download Decrypted
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {isPreviewable(asset.fileMetadata.mimeType) && (
+                            <Button
+                              onClick={() => handlePreviewFile(asset)}
+                              loading={previewingId === asset._id}
+                              icon={Eye}
+                              variant="secondary"
+                              size="sm"
+                            >
+                              Preview
+                            </Button>
+                          )}
+                          <Button
+                            onClick={() =>
+                              handleDownloadFile(asset._id, asset.fileMetadata.originalName)
+                            }
+                            loading={downloadingId === asset._id}
+                            icon={Download}
+                            variant="outline"
+                            size="sm"
+                          >
+                            Download Decrypted
+                          </Button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -283,6 +350,44 @@ const ReleasedInheritance = () => {
       <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-4 text-center text-xs text-[var(--text-muted)]">
         &copy; {new Date().getFullYear()} LegacyVault. Encrypted Digital Inheritance.
       </footer>
+
+      <Modal
+        isOpen={!!previewFile}
+        onClose={closePreview}
+        title={previewFile?.name || "File Preview"}
+        size="xl"
+        error={previewError}
+      >
+        {previewFile && !previewError && (
+          <div className="space-y-3">
+            {previewFile.mimeType.startsWith("image/") && previewFile.url && (
+              <div className="flex justify-center bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg p-3">
+                <img
+                  src={previewFile.url}
+                  alt={previewFile.name}
+                  className="max-h-[65vh] w-auto object-contain rounded"
+                />
+              </div>
+            )}
+
+            {previewFile.mimeType === "application/pdf" && previewFile.url && (
+              <iframe
+                src={previewFile.url}
+                title={previewFile.name}
+                className="w-full h-[65vh] rounded-lg border border-[var(--border-subtle)]"
+              />
+            )}
+
+            {previewFile.mimeType.startsWith("text/") && previewFile.text !== undefined && (
+              <div className="p-4 bg-slate-900 text-slate-100 dark:bg-slate-950 rounded-lg border border-slate-800 max-h-[65vh] overflow-auto">
+                <pre className="text-xs font-mono whitespace-pre-wrap leading-relaxed">
+                  {previewFile.text}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };
