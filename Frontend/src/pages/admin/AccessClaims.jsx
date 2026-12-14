@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchAccessRequests } from "../../features/admin/adminSlice.js";
 import PageHeader from "../../components/common/PageHeader.jsx";
@@ -6,16 +6,18 @@ import EmptyState from "../../components/common/EmptyState.jsx";
 import ErrorState from "../../components/common/ErrorState.jsx";
 import AlertBanner from "../../components/common/AlertBanner.jsx";
 import Badge from "../../components/common/Badge.jsx";
+import Pagination from "../../components/common/Pagination.jsx";
 import { TableSkeleton } from "../../components/common/Skeleton.jsx";
 import { ShieldAlert, FolderLock, Calendar, CheckCircle2 } from "lucide-react";
 
 const AccessClaims = () => {
   const dispatch = useDispatch();
-  const { requests = [], loading, error } = useSelector((state) => state.admin);
+  const { requests = [], requestsPagination, loading, error } = useSelector((state) => state.admin);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
-    dispatch(fetchAccessRequests());
-  }, [dispatch]);
+    dispatch(fetchAccessRequests({ page, limit: 15 }));
+  }, [dispatch, page]);
 
   const formatDate = (value) => {
     if (!value) return "—";
@@ -60,7 +62,7 @@ const AccessClaims = () => {
               <span>Automated release &amp; claim log</span>
             </h2>
             <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
-              {requests.length} {requests.length === 1 ? "record" : "records"}
+              {requestsPagination?.total ?? requests.length} {(requestsPagination?.total ?? requests.length) === 1 ? "record" : "records"}
             </span>
           </div>
 
@@ -176,6 +178,11 @@ const AccessClaims = () => {
               </tbody>
             </table>
           </div>
+          <Pagination
+            pagination={requestsPagination}
+            onPageChange={setPage}
+            loading={loading}
+          />
         </div>
       )}
     </div>

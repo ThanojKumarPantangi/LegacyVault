@@ -1,20 +1,59 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchAuditLogs } from "../../features/admin/adminSlice.js";
 import PageHeader from "../../components/common/PageHeader.jsx";
 import EmptyState from "../../components/common/EmptyState.jsx";
 import ErrorState from "../../components/common/ErrorState.jsx";
 import Badge from "../../components/common/Badge.jsx";
+import Pagination from "../../components/common/Pagination.jsx";
 import { TableSkeleton } from "../../components/common/Skeleton.jsx";
 import { Shield, User, Globe, Calendar, FileText } from "lucide-react";
 
+const ACTION_OPTIONS = [
+  { value: "ALL", label: "All Actions" },
+  { value: "LOGIN", label: "Login" },
+  { value: "LOGOUT", label: "Logout" },
+  { value: "PULSE_SIGNAL_SENT", label: "Pulse Signal Sent" },
+  { value: "PROFILE_UPDATED", label: "Profile Updated" },
+  { value: "PASSWORD_CHANGED", label: "Password Changed" },
+  { value: "ASSET_CREATED", label: "Asset Created" },
+  { value: "ASSET_VIEWED", label: "Asset Viewed" },
+  { value: "ASSET_UPDATED", label: "Asset Updated" },
+  { value: "ASSET_DELETED", label: "Asset Deleted" },
+  { value: "ASSET_DOWNLOADED", label: "Asset Downloaded" },
+  { value: "NOMINEE_VERIFICATION_SENT", label: "Nominee Verification Sent" },
+  { value: "NOMINEE_EMAIL_VERIFIED", label: "Nominee Email Verified" },
+  { value: "NOMINEE_UPDATED", label: "Nominee Updated" },
+  { value: "NOMINEE_REMOVED", label: "Nominee Removed" },
+  { value: "POLICY_CREATED", label: "Policy Created" },
+  { value: "POLICY_UPDATED", label: "Policy Updated" },
+  { value: "POLICY_DELETED", label: "Policy Deleted" },
+  { value: "ASSET_RELEASED", label: "Asset Released" },
+];
+
+const ROLE_OPTIONS = [
+  { value: "ALL", label: "All Roles" },
+  { value: "ADMIN", label: "Admin" },
+  { value: "USER", label: "User" },
+];
+
 const AuditLogs = () => {
   const dispatch = useDispatch();
-  const { auditLogs = [], loading, error } = useSelector((state) => state.admin);
+  const { auditLogs = [], auditLogsPagination, loading, error } = useSelector((state) => state.admin);
+  const [actionFilter, setActionFilter] = useState("ALL");
+  const [roleFilter, setRoleFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
-    dispatch(fetchAuditLogs());
-  }, [dispatch]);
+    dispatch(
+      fetchAuditLogs({
+        page,
+        limit: 20,
+        action: actionFilter,
+        role: roleFilter,
+      })
+    );
+  }, [dispatch, page, actionFilter, roleFilter]);
 
   const getActionBadgeStatus = (action) => {
     if (action.includes("CREATED") || action.includes("ADDED")) return "active";
@@ -31,6 +70,48 @@ const AuditLogs = () => {
         title="Security audit logs"
         subtitle="Event ledger recording authentication attempts, cryptographic asset actions, and succession decisions."
       />
+
+      {/* Filters */}
+      <div
+        className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+        style={{ boxShadow: "var(--shadow-card)" }}
+      >
+        <div className="w-full sm:w-64">
+          <select
+            value={actionFilter}
+            onChange={(e) => {
+              setActionFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter by action"
+            className="w-full px-3 py-1.5 text-xs bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] cursor-pointer"
+          >
+            {ACTION_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="w-full sm:w-44">
+          <select
+            value={roleFilter}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter by role"
+            className="w-full px-3 py-1.5 text-xs bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] cursor-pointer"
+          >
+            {ROLE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       {loading && auditLogs.length === 0 ? (
         <TableSkeleton rows={6} />
@@ -57,7 +138,7 @@ const AuditLogs = () => {
               <span>Event ledger</span>
             </h2>
             <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
-              {auditLogs.length} {auditLogs.length === 1 ? "event" : "events"}
+              {auditLogsPagination?.total ?? auditLogs.length} {(auditLogsPagination?.total ?? auditLogs.length) === 1 ? "event" : "events"}
             </span>
           </div>
 
@@ -161,6 +242,11 @@ const AuditLogs = () => {
               </tbody>
             </table>
           </div>
+          <Pagination
+            pagination={auditLogsPagination}
+            onPageChange={setPage}
+            loading={loading}
+          />
         </div>
       )}
     </div>

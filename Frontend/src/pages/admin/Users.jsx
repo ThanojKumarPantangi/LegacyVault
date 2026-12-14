@@ -1,20 +1,32 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchUsers } from "../../features/admin/adminSlice.js";
 import PageHeader from "../../components/common/PageHeader.jsx";
 import Badge from "../../components/common/Badge.jsx";
 import EmptyState from "../../components/common/EmptyState.jsx";
 import ErrorState from "../../components/common/ErrorState.jsx";
+import Pagination from "../../components/common/Pagination.jsx";
 import { TableSkeleton } from "../../components/common/Skeleton.jsx";
-import { Users as UsersIcon, Mail, Calendar, Activity } from "lucide-react";
+import { Users as UsersIcon, Mail, Calendar, Activity, Search } from "lucide-react";
 
 const Users = () => {
   const dispatch = useDispatch();
-  const { users = [], loading, error } = useSelector((state) => state.admin);
+  const { users = [], usersPagination, loading, error } = useSelector((state) => state.admin);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
-    dispatch(fetchUsers());
-  }, [dispatch]);
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    dispatch(fetchUsers({ page, limit: 15, search: debouncedSearch }));
+  }, [dispatch, page, debouncedSearch]);
 
   const getInitials = (name) => {
     if (!name) return "U";
@@ -32,6 +44,23 @@ const Users = () => {
         title="User access directory"
         subtitle="Oversight of registered vault owners, nominees, and administrative accounts."
       />
+
+      {/* Search Bar */}
+      <div
+        className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3 flex items-center gap-3"
+        style={{ boxShadow: "var(--shadow-card)" }}
+      >
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-2.5 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search users by name or email..."
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+          />
+        </div>
+      </div>
 
       {loading && users.length === 0 ? (
         <TableSkeleton rows={5} />
@@ -58,7 +87,7 @@ const Users = () => {
               <span>Registered accounts</span>
             </h2>
             <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
-              {users.length} {users.length === 1 ? "user" : "users"}
+              {usersPagination?.total ?? users.length} {(usersPagination?.total ?? users.length) === 1 ? "user" : "users"}
             </span>
           </div>
 
@@ -151,6 +180,11 @@ const Users = () => {
               </tbody>
             </table>
           </div>
+          <Pagination
+            pagination={usersPagination}
+            onPageChange={setPage}
+            loading={loading}
+          />
         </div>
       )}
     </div>

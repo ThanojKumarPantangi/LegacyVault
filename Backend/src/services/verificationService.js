@@ -591,12 +591,28 @@ export const getDecryptedAssetFile = async (asset) => {
 };
 
 /**
- * Admin: Retrieve all automated inheritance access claims across the platform.
+ * Admin: Retrieve paginated automated inheritance access claims across the platform.
  */
-export const getAccessRequestsForAdmin = async () => {
-  return await AccessRequest.find()
-    .populate({ path: "ownerId", select: "name email" })
-    .populate({ path: "nomineeId", select: "name email relationship" })
-    .populate({ path: "assetId", select: "title category description" })
-    .sort({ createdAt: -1 });
+export const getAccessRequestsForAdmin = async ({ page = 1, limit = 20 } = {}) => {
+  const skip = (page - 1) * limit;
+  const [requests, total] = await Promise.all([
+    AccessRequest.find()
+      .populate({ path: "ownerId", select: "name email" })
+      .populate({ path: "nomineeId", select: "name email relationship" })
+      .populate({ path: "assetId", select: "title category description" })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    AccessRequest.countDocuments(),
+  ]);
+
+  return {
+    requests,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
 };

@@ -36,33 +36,91 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
   });
 });
 
+const parsePagination = (query) => {
+  const page = Math.max(1, parseInt(query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 20));
+  return { page, limit, skip: (page - 1) * limit };
+};
+
 export const getUsers = asyncHandler(async (req, res) => {
-  const users = await User.find()
-    .select("name email role lastActiveAt createdAt")
-    .sort({ createdAt: -1 });
+  const { page, limit, skip } = parsePagination(req.query);
+  const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+  const filter = {};
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(escaped, "i");
+    filter.$or = [{ name: regex }, { email: regex }];
+  }
+
+  const [users, total] = await Promise.all([
+    User.find(filter)
+      .select("name email role lastActiveAt createdAt")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    User.countDocuments(filter),
+  ]);
+
   res.status(200).json({
     success: true,
     data: users.map(serializeUser),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
   });
 });
 
 export const getAccessRequests = asyncHandler(async (req, res) => {
-  const requests = await verificationService.getAccessRequestsForAdmin();
+  const { page, limit } = parsePagination(req.query);
+  const { requests, pagination } = await verificationService.getAccessRequestsForAdmin({
+    page,
+    limit,
+  });
+
   res.status(200).json({
     success: true,
     data: requests.map(serializeAdminAccessRequest),
+    pagination,
   });
 });
 
 export const getAuditLogs = asyncHandler(async (req, res) => {
-  const logs = await AuditLog.find()
-    .populate({ path: "actorId", select: "name email role" })
-    .sort({ timestamp: -1 })
-    .limit(100);
+  const { page, limit, skip } = parsePagination(req.query);
+  const action = typeof req.query.action === "string" ? req.query.action.trim() : "";
+  const role = typeof req.query.role === "string" ? req.query.role.trim().toUpperCase() : "";
+
+  const filter = {};
+  if (action && action !== "ALL") {
+    filter.action = action;
+  }
+
+  if (role === "ADMIN" || role === "USER") {
+    const matchingUserIds = await User.find({ role }).distinct("_id");
+    filter.actorId = { $in: matchingUserIds };
+  }
+
+  const [logs, total] = await Promise.all([
+    AuditLog.find(filter)
+      .populate({ path: "actorId", select: "name email role" })
+      .sort({ timestamp: -1 })
+      .skip(skip)
+      .limit(limit),
+    AuditLog.countDocuments(filter),
+  ]);
 
   res.status(200).json({
     success: true,
     data: logs.map(serializeAuditLog),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
   });
 });
 
