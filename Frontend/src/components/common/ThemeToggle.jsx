@@ -27,9 +27,9 @@ const ThemeToggle = ({ className = "", showLabel = false }) => {
       {theme === "system" ? (
         <Monitor className="w-3.5 h-3.5 text-[var(--accent-primary-ink)]" />
       ) : resolvedTheme === "dark" ? (
-        <Sun className="w-3.5 h-3.5 text-[var(--accent-seal)]" />
-      ) : (
         <Moon className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+      ) : (
+        <Sun className="w-3.5 h-3.5 text-[var(--accent-seal)]" />
       )}
       {showLabel && <span>{getLabel()}</span>}
     </button>

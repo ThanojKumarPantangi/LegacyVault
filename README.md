@@ -83,3 +83,14 @@ npm install
 npm run dev
 ```
 The web app will run on `http://localhost:5173`.
+
+---
+
+## Asset, Nominee & Policy Relationships
+
+LegacyVault supports flexible **many-to-many** assignment between assets and nominees through inheritance policies:
+
+- **Owner + Nominee → Policy (1:1):** An owner can configure **one** inheritance policy per nominee (`ownerId` + `nomineeId`).
+- **Policy → Assets (1:Many):** A single policy can include **multiple** vault assets (`assets: [...]`).
+- **Asset → Nominees (1:Many via Policies):** The same asset can be assigned to **multiple nominees** by selecting it in each nominee's respective policy (for example, Policy A for Nominee 1 and Policy B for Nominee 2).
+- **Independent Execution:** Each policy tracks its own `inactivityDays`, `ownerResponseDays`, `nomineeResponseDays`, `VerificationCase`, and `AccessRequest` release lifecycle independently.

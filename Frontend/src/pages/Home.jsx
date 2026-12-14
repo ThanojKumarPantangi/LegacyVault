@@ -197,6 +197,16 @@ const Home = () => {
                 )}
               </div>
 
+              <div className="pt-1">
+                <Link
+                  to="/recover-release"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--accent-primary-tint)] border border-[var(--accent-primary-border)] text-xs font-medium text-[var(--accent-primary-ink)] hover:opacity-90 transition-opacity"
+                >
+                  <span>Nominee lost a release email?</span>
+                  <span className="font-semibold underline">Recover release link →</span>
+                </Link>
+              </div>
+
               <div className="pt-4 border-t border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[var(--text-secondary)]">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[var(--status-success)] shrink-0" />

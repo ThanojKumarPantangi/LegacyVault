@@ -67,6 +67,30 @@ const Assets = () => {
   const [addError, setAddError] = useState(null);
   const [detailsError, setDetailsError] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewFile, setPreviewFile] = useState(null);
+  const [previewError, setPreviewError] = useState(null);
+
+  const isPreviewable = (mimeType = "") =>
+    mimeType.startsWith("image/") ||
+    mimeType === "application/pdf" ||
+    mimeType.startsWith("text/");
+
+  const closePreview = () => {
+    if (previewFile?.url) {
+      window.URL.revokeObjectURL(previewFile.url);
+    }
+    setPreviewFile(null);
+    setPreviewError(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (previewFile?.url) {
+        window.URL.revokeObjectURL(previewFile.url);
+      }
+    };
+  }, [previewFile]);
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("BANK_ACCOUNT");
@@ -167,6 +191,33 @@ const Assets = () => {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       setDetailsError(err.message || "Failed to download decrypted file.");
+    }
+  };
+
+  const handlePreviewFile = async (asset) => {
+    const { _id: assetId, fileMetadata } = asset;
+    if (!fileMetadata?.originalName) return;
+
+    setDetailsError(null);
+    setPreviewError(null);
+    setPreviewLoading(true);
+    try {
+      const res = await apiClient.get(`/assets/${assetId}/file`, {
+        responseType: "blob",
+      });
+      const mimeType = fileMetadata.mimeType || res.data?.type || "";
+      if (mimeType.startsWith("text/")) {
+        const text = await res.data.text();
+        setPreviewFile({ name: fileMetadata.originalName, mimeType, text });
+      } else {
+        const url = window.URL.createObjectURL(res.data);
+        setPreviewFile({ name: fileMetadata.originalName, mimeType, url });
+      }
+    } catch (err) {
+      setPreviewError(err.message || "Failed to preview decrypted file.");
+      setPreviewFile({ name: fileMetadata.originalName, mimeType: fileMetadata.mimeType || "" });
+    } finally {
+      setPreviewLoading(false);
     }
   };
 
@@ -557,19 +608,32 @@ const Assets = () => {
                   </div>
                 </div>
 
-                <Button
-                  onClick={() =>
-                    handleDownloadFile(
-                      selectedAsset._id,
-                      selectedAsset.fileMetadata.originalName
-                    )
-                  }
-                  icon={Download}
-                  variant="secondary"
-                  size="sm"
-                >
-                  Download decrypted
-                </Button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {isPreviewable(selectedAsset.fileMetadata.mimeType) && (
+                    <Button
+                      onClick={() => handlePreviewFile(selectedAsset)}
+                      loading={previewLoading}
+                      icon={Eye}
+                      variant="outline"
+                      size="sm"
+                    >
+                      Preview
+                    </Button>
+                  )}
+                  <Button
+                    onClick={() =>
+                      handleDownloadFile(
+                        selectedAsset._id,
+                        selectedAsset.fileMetadata.originalName
+                      )
+                    }
+                    icon={Download}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    Download decrypted
+                  </Button>
+                </div>
               </div>
             ) : null}
 
@@ -600,6 +664,45 @@ const Assets = () => {
         loading={loading}
         error={deleteError}
       />
+
+      {/* File Preview Modal */}
+      <Modal
+        isOpen={!!previewFile}
+        onClose={closePreview}
+        title={previewFile?.name || "File Preview"}
+        size="xl"
+        error={previewError}
+      >
+        {previewFile && !previewError && (
+          <div className="space-y-3">
+            {previewFile.mimeType.startsWith("image/") && previewFile.url && (
+              <div className="flex justify-center bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg p-3">
+                <img
+                  src={previewFile.url}
+                  alt={previewFile.name}
+                  className="max-h-[65vh] w-auto object-contain rounded"
+                />
+              </div>
+            )}
+
+            {previewFile.mimeType === "application/pdf" && previewFile.url && (
+              <iframe
+                src={previewFile.url}
+                title={previewFile.name}
+                className="w-full h-[65vh] rounded-lg border border-[var(--border-subtle)]"
+              />
+            )}
+
+            {previewFile.mimeType.startsWith("text/") && previewFile.text !== undefined && (
+              <div className="p-4 bg-slate-900 text-slate-100 dark:bg-slate-950 rounded-lg border border-slate-800 max-h-[65vh] overflow-auto">
+                <pre className="text-xs font-mono whitespace-pre-wrap leading-relaxed">
+                  {previewFile.text}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };
