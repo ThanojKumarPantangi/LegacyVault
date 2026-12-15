@@ -3,10 +3,10 @@ import { processInactiveUsers } from "../services/verificationService.js";
 
 /**
  * Initializes the node-cron inactivity checker job.
- * Runs every minute in development/test environments for fast simulation.
+ * Runs every 3 hours.
  */
 export const initInactivityJob = () => {
-  cron.schedule("* * * * *", async () => {
+  cron.schedule("0 */3 * * *", async () => {
     try {
       const result = await processInactiveUsers();
       if (result.triggered > 0) {
@@ -19,5 +19,5 @@ export const initInactivityJob = () => {
     }
   });
 
-  console.log("[INACTIVITY JOB] Job scheduled successfully (runs every minute).");
+  console.log("[INACTIVITY JOB] Job scheduled successfully (runs every 3 hours).");
 };
