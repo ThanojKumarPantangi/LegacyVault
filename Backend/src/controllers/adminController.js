@@ -3,7 +3,6 @@ import { User } from "../models/User.js";
 import { Asset } from "../models/Asset.js";
 import { Nominee } from "../models/Nominee.js";
 import { Policy } from "../models/Policy.js";
-import { AccessRequest } from "../models/AccessRequest.js";
 import { VerificationCase } from "../models/VerificationCase.js";
 import { AuditLog } from "../models/AuditLog.js";
 import * as verificationService from "../services/verificationService.js";
@@ -18,8 +17,8 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
   const assetsCount = await Asset.countDocuments();
   const nomineesCount = await Nominee.countDocuments();
   const policiesCount = await Policy.countDocuments();
-  const pendingRequestsCount = await AccessRequest.countDocuments({
-    status: "APPROVED",
+  const pendingRequestsCount = await VerificationCase.countDocuments({
+    status: "RELEASED",
   });
   const verificationCasesCount = await VerificationCase.countDocuments();
 

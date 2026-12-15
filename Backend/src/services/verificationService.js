@@ -4,7 +4,6 @@ import { Policy } from "../models/Policy.js";
 import { Nominee } from "../models/Nominee.js";
 import { Asset } from "../models/Asset.js";
 import { VerificationCase } from "../models/VerificationCase.js";
-import { AccessRequest } from "../models/AccessRequest.js";
 import { decrypt, decryptBuffer } from "./encryptionService.js";
 import { getFile } from "./storageService.js";
 import { serializeAssetDetail } from "../utils/serializers.js";
@@ -52,32 +51,6 @@ export const authorizeAssetReleaseForCase = async (vCase) => {
         allSucceeded = false;
         console.warn(`[AUTHORIZATION FAILED] Asset ${assetId} not found or does not belong to owner ${vCase.ownerId}`);
         continue;
-      }
-
-      // Idempotently upsert/approve the AccessRequest matching case, nominee, and asset
-      try {
-        await AccessRequest.findOneAndUpdate(
-          {
-            verificationCaseId: vCase._id,
-            nomineeId: vCase.nomineeId,
-            assetId: assetId
-          },
-          {
-            $setOnInsert: {
-              ownerId: vCase.ownerId,
-              verificationCaseId: vCase._id,
-              nomineeId: vCase.nomineeId,
-              assetId: assetId,
-            },
-            $set: {
-              status: "APPROVED"
-            }
-          },
-          { upsert: true, returnDocument: "after", runValidators: true }
-        );
-      } catch (dbErr) {
-        allSucceeded = false;
-        console.error("Database error during AccessRequest upsert:", dbErr.message);
       }
     }
 
@@ -732,28 +705,15 @@ export const getReleasedInheritanceByToken = async (token) => {
       );
     }
 
-    const request = await AccessRequest.findOne({
-      verificationCaseId: vCase._id,
-      nomineeId: nominee._id,
-      assetId: asset._id,
-      status: "APPROVED",
+    await logAuditEvent({
+      action: "ASSET_RELEASED",
+      resourceType: "Asset",
+      resourceId: asset._id,
+      metadata: {
+        nomineeId: nominee._id,
+        verificationCaseId: vCase._id,
+      },
     });
-
-    if (request) {
-      request.status = "RELEASED";
-      request.releasedAt = new Date();
-      await request.save();
-
-      await logAuditEvent({
-        action: "ASSET_RELEASED",
-        resourceType: "Asset",
-        resourceId: asset._id,
-        metadata: {
-          nomineeId: nominee._id,
-          accessRequestId: request._id,
-        },
-      });
-    }
 
     decryptedAssets.push(serializeAssetDetail(assetObj));
   }
@@ -858,17 +818,10 @@ export const resendReleaseLinkByEmail = async (email) => {
 /**
  * Admin: Resends a fresh release link for a specific AccessRequest's VerificationCase.
  */
-export const resendReleaseLinkForAdmin = async (accessRequestId, adminId) => {
-  const request = await AccessRequest.findById(accessRequestId);
-  if (!request) {
-    const err = new Error("Release record not found.");
-    err.statusCode = 404;
-    err.errorCode = "REQUEST_NOT_FOUND";
-    throw err;
-  }
-
+export const resendReleaseLinkForAdmin = async (releaseRecordId, adminId) => {
+  const caseId = String(releaseRecordId).split("_")[0];
   const vCase = await VerificationCase.findOne({
-    _id: request.verificationCaseId,
+    _id: caseId,
     status: "RELEASED",
   });
   if (!vCase) {
@@ -912,16 +865,37 @@ export const resendReleaseLinkForAdmin = async (accessRequestId, adminId) => {
  */
 export const getAccessRequestsForAdmin = async ({ page = 1, limit = 20 } = {}) => {
   const skip = (page - 1) * limit;
-  const [requests, total] = await Promise.all([
-    AccessRequest.find()
+  const filter = { status: "RELEASED" };
+  const [cases, total] = await Promise.all([
+    VerificationCase.find(filter)
       .populate({ path: "ownerId", select: "name email" })
       .populate({ path: "nomineeId", select: "name email relationship" })
-      .populate({ path: "assetId", select: "title category description" })
-      .sort({ createdAt: -1 })
+      .populate({
+        path: "policyId",
+        select: "assets",
+        populate: { path: "assets", select: "title category" },
+      })
+      .sort({ completedAt: -1, createdAt: -1 })
       .skip(skip)
       .limit(limit),
-    AccessRequest.countDocuments(),
+    VerificationCase.countDocuments(filter),
   ]);
+
+  const requests = [];
+  for (const vCase of cases) {
+    const assets = vCase.policyId?.assets || [];
+    for (const asset of assets) {
+      requests.push({
+        _id: `${vCase._id}_${asset._id}`,
+        status: "RELEASED",
+        requestedAt: vCase.triggeredAt,
+        releasedAt: vCase.completedAt,
+        ownerId: vCase.ownerId,
+        nomineeId: vCase.nomineeId,
+        assetId: asset,
+      });
+    }
+  }
 
   return {
     requests,

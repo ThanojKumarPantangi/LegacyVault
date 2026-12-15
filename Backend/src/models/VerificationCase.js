@@ -31,14 +31,6 @@ const verificationCaseSchema = new mongoose.Schema(
         "RELEASED",
         "OWNER_AVAILABLE",
         "NOMINEE_OWNER_AVAILABLE",
-        // Legacy statuses for backward compatibility:
-        "PENDING",
-        "VERIFICATION_REQUIRED",
-        "NOMINEE_REQUESTED",
-        "ADMIN_REVIEW",
-        "APPROVED",
-        "REJECTED",
-        "EXPIRED",
       ],
       default: "OWNER_CONFIRMATION_PENDING",
       index: true,
@@ -73,9 +65,6 @@ const verificationCaseSchema = new mongoose.Schema(
     triggeredAt: {
       type: Date,
       default: Date.now,
-    },
-    reviewedAt: {
-      type: Date,
     },
     completedAt: {
       type: Date,
